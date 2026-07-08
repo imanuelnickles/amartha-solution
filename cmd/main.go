@@ -1,0 +1,58 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/imanuelnickles/amartha-solution/internal/handler"
+	"github.com/imanuelnickles/amartha-solution/internal/server"
+)
+
+func main() {
+	gin.SetMode(gin.DebugMode)
+
+	loanHandler := handler.NewLoanHandler()
+	lendHandler := handler.NewLendHandler()
+	userHandler := handler.NewUserHandler()
+
+	r := server.RegisterRoutes(server.RouteHandler{
+		LoanHandler: loanHandler,
+		LendHandler: lendHandler,
+		UserHandler: userHandler,
+	})
+
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		log.Printf("server listening on :8080")
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server failed: %v", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Fatalf("server shutdown failed: %v", err)
+	}
+	log.Println("server stopped")
+}
