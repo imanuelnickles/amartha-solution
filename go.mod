@@ -2,7 +2,13 @@ module github.com/imanuelnickles/amartha-solution
 
 go 1.26.1
 
-require github.com/gin-gonic/gin v1.12.0
+require (
+	github.com/gin-gonic/gin v1.12.0
+	github.com/jmoiron/sqlx v1.4.0
+	github.com/kelseyhightower/envconfig v1.4.0
+	github.com/lib/pq v1.10.9
+	github.com/subosito/gotenv v1.6.0
+)
 
 require (
 	github.com/bytedance/gopkg v0.1.3 // indirect

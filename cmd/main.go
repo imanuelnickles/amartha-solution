@@ -11,12 +11,23 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/imanuelnickles/amartha-solution/internal/config"
+	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/handler"
 	"github.com/imanuelnickles/amartha-solution/internal/server"
 )
 
 func main() {
 	gin.SetMode(gin.DebugMode)
+
+	config, err := config.Load()
+	if err != nil {
+		log.Fatalf("failed to load config: %v", err)
+	}
+
+	db := db.NewDB(config.DB)
+
+	log.Println("Pinging database :", db.Ping() == nil)
 
 	loanHandler := handler.NewLoanHandler()
 	lendHandler := handler.NewLendHandler()
