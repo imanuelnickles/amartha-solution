@@ -46,11 +46,10 @@ type SimulateLoanRequest struct {
 }
 
 type ProposeLoanRequest struct {
-	BorrowerID  uint64
-	Amount      uint64
-	Rate        uint32
-	Duration    uint32
-	ProposeDate time.Time
+	BorrowerID uint64
+	Amount     uint64
+	Rate       uint32
+	Duration   uint32
 }
 
 type ApproveProposedLoanRequest struct {
@@ -105,14 +104,11 @@ func (r ProposeLoanRequest) Validate() error {
 	if r.Rate > 100 {
 		return errors.New("rate must be between 0 and 100")
 	}
-	if r.ProposeDate.IsZero() {
-		return errors.New("propose_date is required")
-	}
 	return nil
 }
 
 type SimulateLoanResult struct {
-	MonthlyPayment  uint64
+	MonthlyPayment  float64
 	TotalInterest   uint64
 	PrincipalAmount uint64
 	TotalPayment    uint64
@@ -127,7 +123,7 @@ func (u *loanUsecase) SimulateLoan(ctx context.Context, params SimulateLoanReque
 	totalPayment := params.Amount + totalInterest
 
 	return SimulateLoanResult{
-		MonthlyPayment:  totalPayment / uint64(params.Duration),
+		MonthlyPayment:  float64(totalPayment) / float64(params.Duration),
 		TotalInterest:   totalInterest,
 		PrincipalAmount: params.Amount,
 		TotalPayment:    totalPayment,
@@ -140,12 +136,11 @@ func (u *loanUsecase) ProposeLoan(ctx context.Context, params ProposeLoanRequest
 	}
 
 	loan := &entity.Loan{
-		BorrowerID:  params.BorrowerID,
-		Amount:      params.Amount,
-		Rate:        params.Rate,
-		Duration:    params.Duration,
-		ProposeDate: params.ProposeDate,
-		Status:      entity.StatusProposed,
+		BorrowerID: params.BorrowerID,
+		Amount:     params.Amount,
+		Rate:       params.Rate,
+		Duration:   params.Duration,
+		Status:     entity.StatusProposed,
 	}
 	if err := u.loanRepository.InsertNewLoan(ctx, loan); err != nil {
 		return nil, err

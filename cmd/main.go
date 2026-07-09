@@ -66,14 +66,16 @@ func initializeDependencies() *server.RouteHandler {
 
 	// initialize repositories
 	loanRepository := repository.NewLoanRepository(db)
+	lendRepository := repository.NewLendRepository(db)
 
 	// initialize usecases
 	storageService := storage.NewStorage()
 	loanUsecase := usecase.NewLoanUsecase(loanRepository, storageService)
+	lendUsecase := usecase.NewLendUsecase(lendRepository, loanRepository, db)
 
 	// initialize handlers
 	loanHandler := handler.NewLoanHandler(loanUsecase)
-	lendHandler := handler.NewLendHandler()
+	lendHandler := handler.NewLendHandler(lendUsecase)
 	userHandler := handler.NewUserHandler()
 	return &server.RouteHandler{
 		LoanHandler: loanHandler,

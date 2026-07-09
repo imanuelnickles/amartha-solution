@@ -3,11 +3,10 @@ package dto
 import "mime/multipart"
 
 type ProposeLoanRequest struct {
-	BorrowerID  uint64 `json:"borrower_id" binding:"required"`
-	Amount      uint64 `json:"amount" binding:"required"`
-	Rate        uint32 `json:"rate" binding:"required"`
-	Duration    uint32 `json:"duration" binding:"required"`
-	ProposeDate string `json:"propose_date" binding:"required"`
+	BorrowerID uint64 `json:"borrower_id" binding:"required"`
+	Amount     uint64 `json:"amount" binding:"required"`
+	Rate       uint32 `json:"rate" binding:"required"`
+	Duration   uint32 `json:"duration" binding:"required"`
 }
 
 type ProposeLoanResponse struct {
@@ -16,10 +15,10 @@ type ProposeLoanResponse struct {
 }
 
 type SimulateLoanResponse struct {
-	MonthlyPayment  uint64 `json:"monthly_payment"`
-	TotalInterest   uint64 `json:"total_interest"`
-	PrincipalAmount uint64 `json:"principal_amount"`
-	TotalPayment    uint64 `json:"total_payment"`
+	MonthlyPayment  float64 `json:"monthly_payment"`
+	TotalInterest   uint64  `json:"total_interest"`
+	PrincipalAmount uint64  `json:"principal_amount"`
+	TotalPayment    uint64  `json:"total_payment"`
 }
 
 type LoanStatusResponse struct {

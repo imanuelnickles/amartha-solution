@@ -1,1 +1,1 @@
-DROP TABLE loans;
+DROP TABLE IF EXISTS loans;

@@ -20,5 +20,8 @@ func RegisterRoutes(rh *RouteHandler) http.Handler {
 	router.GET("/loans/:id", rh.LoanHandler.LoanStatus)
 	router.POST("/loans/approve", rh.LoanHandler.ApproveLoan)
 
+	router.POST("/lends/simulate", rh.LendHandler.SimulateLend)
+	router.POST("/lends", rh.LendHandler.Lend)
+
 	return r
 }

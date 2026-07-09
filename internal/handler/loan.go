@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/imanuelnickles/amartha-solution/internal/dto"
@@ -36,21 +35,15 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 		return
 	}
 
-	proposeDate, err := time.Parse(time.DateOnly, req.ProposeDate)
-	if err != nil {
-		writeErrorResponse(c, 400, "invalid propose_date, expected format YYYY-MM-DD")
-		return
-	}
-
 	loan, err := h.loanUsecase.ProposeLoan(c.Request.Context(), usecase.ProposeLoanRequest{
-		BorrowerID:  req.BorrowerID,
-		Amount:      req.Amount,
-		Rate:        req.Rate,
-		Duration:    req.Duration,
-		ProposeDate: proposeDate,
+		BorrowerID: req.BorrowerID,
+		Amount:     req.Amount,
+		Rate:       req.Rate,
+		Duration:   req.Duration,
 	})
 	if err != nil {
-		writeErrorResponse(c, 500, "Failed to propose loan")
+		slog.Error("failed to propose loan", "error", err)
+		writeErrorResponse(c, 500, "failed to propose loan")
 		return
 	}
 
@@ -128,6 +121,7 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 		Date:    req.Date,
 	})
 	if err != nil {
+		slog.Error("failed to approve loan ,error :", err)
 		writeErrorResponse(c, 500, "failed to approve loan")
 		return
 	}

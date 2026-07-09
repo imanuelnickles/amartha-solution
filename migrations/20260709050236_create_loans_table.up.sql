@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS loans (
     rate                        INTEGER NOT NULL,
     duration                    INTEGER NOT NULL,
     status                      TEXT NOT NULL,
-    proposed_date               TIMESTAMP WITH TIME ZONE,
     staff_id                    BIGINT DEFAULT 0,
     staff_proof_image_path      VARCHAR(255),
     approval_date               TIMESTAMP WITH TIME ZONE,

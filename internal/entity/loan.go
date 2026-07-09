@@ -11,7 +11,6 @@ type Loan struct {
 	Rate                       uint32
 	Duration                   uint32
 	Status                     Status
-	ProposeDate                time.Time
 	StaffID                    uint64
 	StaffProofImagePath        string
 	ApprovalDate               time.Time

@@ -1,11 +1,149 @@
 package usecase
 
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/imanuelnickles/amartha-solution/internal/db"
+	"github.com/imanuelnickles/amartha-solution/internal/entity"
+	"github.com/imanuelnickles/amartha-solution/internal/repository"
+)
+
+const lendTransactionTimeout = 5 * time.Second
+
 type lendUsecase struct {
-	// TODO : implement lend related business logic here
+	lendRepository repository.LendRepository
+	loanRepository repository.LoanRepository
+	transactor     db.Transactor
 }
 
-type LendUsecase interface{}
+type LendUsecase interface {
+	SimulateLend(ctx context.Context, params SimulateLendRequest) (SimulateLendResult, error)
+	Lend(ctx context.Context, params LendRequest) (*entity.Lend, error)
+}
 
-func NewLendUsecase() LendUsecase {
-	return &lendUsecase{}
+func NewLendUsecase(lendRepository repository.LendRepository, loanRepository repository.LoanRepository, transactor db.Transactor) LendUsecase {
+	return &lendUsecase{
+		lendRepository: lendRepository,
+		loanRepository: loanRepository,
+		transactor:     transactor,
+	}
+}
+
+type SimulateLendRequest struct {
+	InvestorID uint64
+	LoanID     uint64
+	Amount     uint64
+}
+
+type SimulateLendResult struct {
+	TotalProfit uint64
+	TotalEquity uint64
+}
+
+type LendRequest struct {
+	InvestorID uint64
+	LoanID     uint64
+	Amount     uint64
+}
+
+func (u *lendUsecase) SimulateLend(ctx context.Context, params SimulateLendRequest) (SimulateLendResult, error) {
+	if params.Amount == 0 {
+		return SimulateLendResult{}, errors.New("amount must be greater than zero")
+	}
+
+	loan, err := u.loanRepository.GetLoanByID(ctx, params.LoanID)
+	if err != nil {
+		return SimulateLendResult{}, err
+	}
+
+	if loan.Status != entity.StatusApproved {
+		return SimulateLendResult{}, errors.New("loan is not approved")
+	}
+
+	if params.Amount > loan.Amount {
+		return SimulateLendResult{}, errors.New("amount cannot exceed the loan's principal amount")
+	}
+
+	rate := loan.Rate
+	duration := loan.Duration
+	amount := params.Amount
+
+	totalProfit := amount * uint64(rate) * uint64(duration) / 100 / 12
+	totalEquity := amount + totalProfit
+
+	return SimulateLendResult{
+		TotalProfit: totalProfit,
+		TotalEquity: totalEquity,
+	}, nil
+}
+
+func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Lend, error) {
+	if params.Amount == 0 {
+		return nil, errors.New("amount must be greater than zero")
+	}
+
+	txCtx, cancel := context.WithTimeout(ctx, lendTransactionTimeout)
+	defer cancel()
+
+	tx, err := u.transactor.BeginTxx(txCtx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	loanRepo := u.loanRepository.WithTx(tx)
+	lendRepo := u.lendRepository.WithTx(tx)
+
+	loan, err := loanRepo.GetLoanByIDForUpdate(txCtx, params.LoanID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get loan: %w", err)
+	}
+
+	if loan.Status != entity.StatusApproved {
+		return nil, errors.New("loan is not approved")
+	}
+
+	invested, err := lendRepo.SumInvestedByLoanID(txCtx, params.LoanID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get total invested amount: %w", err)
+	}
+
+	totalInvested := invested + params.Amount
+	if totalInvested > loan.Amount {
+		return nil, errors.New("amount exceeds the loan's remaining investable amount")
+	}
+
+	totalProfit := params.Amount * uint64(loan.Rate) * uint64(loan.Duration) / 100 / 12
+	totalEquity := params.Amount + totalProfit
+
+	lend := &entity.Lend{
+		InvestorID:  params.InvestorID,
+		LoanID:      params.LoanID,
+		Amount:      params.Amount,
+		TotalProfit: totalProfit,
+		TotalEquity: totalEquity,
+	}
+
+	if err := lendRepo.InsertInvest(txCtx, lend); err != nil {
+		return nil, fmt.Errorf("failed to insert investment: %w", err)
+	}
+
+	if totalInvested == loan.Amount {
+		if !loan.Status.CanTransitionTo(entity.StatusInvested) {
+			return nil, errors.New("loan status cannot be transitioned to invested")
+		}
+		if err := loanRepo.UpdateLoanStatus(txCtx, params.LoanID, entity.StatusInvested); err != nil {
+			return nil, fmt.Errorf("failed to update loan status: %w", err)
+		}
+		// TODO : send notification signal generate to mail service to send email to investors.
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return lend, nil
 }
