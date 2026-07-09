@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/imanuelnickles/amartha-solution/internal/dto"
@@ -20,6 +21,7 @@ type LoanHandler interface {
 	LoanStatus(c *gin.Context)
 	SimulateLoan(c *gin.Context)
 	ApproveLoan(c *gin.Context)
+	DisburseLoan(c *gin.Context)
 }
 
 func NewLoanHandler(loanUsecase usecase.LoanUsecase) LoanHandler {
@@ -127,4 +129,32 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 	}
 
 	writeSuccessResponse(c, gin.H{"message": "loan approved successfully"})
+}
+
+func (h *loanHandler) DisburseLoan(c *gin.Context) {
+	var req dto.DisburseLoanRequest
+	if err := c.ShouldBind(&req); err != nil {
+		slog.Error("failed to bind request", "error", err)
+		writeErrorResponse(c, 400, "invalid request payload")
+		return
+	}
+
+	disbursementDate, err := time.Parse(time.DateOnly, req.DisbursementDate)
+	if err != nil {
+		writeErrorResponse(c, 400, "invalid disbursement_date, expected format YYYY-MM-DD")
+		return
+	}
+
+	if err := h.loanUsecase.DisburseInvestedLoan(c.Request.Context(), usecase.DisburseLoadRequest{
+		Image:            req.Image,
+		LoanID:           req.LoanID,
+		StaffID:          req.StaffID,
+		DisbursementDate: disbursementDate,
+	}); err != nil {
+		slog.Error("failed to disburse loan", "error", err)
+		writeErrorResponse(c, 500, "failed to disburse loan")
+		return
+	}
+
+	writeSuccessResponse(c, gin.H{"message": "loan disbursed successfully"})
 }

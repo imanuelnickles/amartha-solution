@@ -29,6 +29,7 @@ type LoanUsecase interface {
 	ProposeLoan(ctx context.Context, params ProposeLoanRequest) (*entity.Loan, error)
 	LoanStatus(ctx context.Context, loanID uint64) (*entity.Loan, error)
 	ApproveProposedLoan(ctx context.Context, params ApproveProposedLoanRequest) error
+	DisburseInvestedLoan(ctx context.Context, params DisburseLoadRequest) error
 }
 
 func NewLoanUsecase(loanRepository repository.LoanRepository, storageService storage.Storage) LoanUsecase {
@@ -57,6 +58,29 @@ type ApproveProposedLoanRequest struct {
 	LoanID  uint64
 	StaffID uint64
 	Date    string
+}
+
+type DisburseLoadRequest struct {
+	Image            *multipart.FileHeader
+	LoanID           uint64
+	StaffID          uint64
+	DisbursementDate time.Time
+}
+
+func (r DisburseLoadRequest) Validate() error {
+	if r.LoanID == 0 {
+		return errors.New("loan_id is required")
+	}
+	if r.StaffID == 0 {
+		return errors.New("staff_id is required")
+	}
+	if r.Image == nil {
+		return errors.New("image is required")
+	}
+	if r.DisbursementDate.IsZero() {
+		return errors.New("disbursement_date is required")
+	}
+	return nil
 }
 
 func (r SimulateLoanRequest) Validate() error {
@@ -175,21 +199,9 @@ func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApprovePro
 		return fmt.Errorf("cannot approve loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
 	}
 
-	file, err := params.Image.Open()
+	fileData, ext, err := readAndValidateProofImage(params.Image)
 	if err != nil {
-		return fmt.Errorf("failed to open proof image: %w", err)
-	}
-	defer file.Close()
-
-	fileData, err := io.ReadAll(file)
-	if err != nil {
-		return fmt.Errorf("failed to read proof image: %w", err)
-	}
-
-	contentType := http.DetectContentType(fileData)
-	ext, ok := allowedProofImageExtensions[contentType]
-	if !ok {
-		return fmt.Errorf("unsupported image type %q: only jpg, jpeg, and png are allowed", contentType)
+		return err
 	}
 
 	fileName := fmt.Sprintf("%d-%s.%s", params.LoanID, time.Now().Format("20060102"), ext)
@@ -202,4 +214,56 @@ func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApprovePro
 	proofImagePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
 
 	return u.loanRepository.UpdateLoanApprovalProof(ctx, params.StaffID, params.LoanID, proofImagePath)
+}
+
+func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseLoadRequest) error {
+	if err := params.Validate(); err != nil {
+		return err
+	}
+
+	loan, err := u.loanRepository.GetLoanByID(ctx, params.LoanID)
+	if err != nil {
+		return fmt.Errorf("failed to get loan: %w", err)
+	}
+
+	if !loan.Status.CanTransitionTo(entity.StatusDisbursed) {
+		return fmt.Errorf("cannot disburse loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
+	}
+
+	fileData, ext, err := readAndValidateProofImage(params.Image)
+	if err != nil {
+		return err
+	}
+
+	fileName := fmt.Sprintf("%d-%s.%s", params.LoanID, time.Now().Format("20060102"), ext)
+	destinationPath := fmt.Sprintf("loans/%d/disbursement", params.LoanID)
+
+	if err := u.storageService.UploadImage(fileData, destinationPath, fileName); err != nil {
+		return fmt.Errorf("failed to upload disbursement document: %w", err)
+	}
+
+	signaturePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
+
+	return u.loanRepository.UpdateLoanDisbursement(ctx, params.StaffID, params.LoanID, signaturePath, params.DisbursementDate)
+}
+
+func readAndValidateProofImage(fileHeader *multipart.FileHeader) (data []byte, ext string, err error) {
+	file, err := fileHeader.Open()
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to open image: %w", err)
+	}
+	defer file.Close()
+
+	data, err = io.ReadAll(file)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to read image: %w", err)
+	}
+
+	contentType := http.DetectContentType(data)
+	ext, ok := allowedProofImageExtensions[contentType]
+	if !ok {
+		return nil, "", fmt.Errorf("unsupported image type %q: only jpg, jpeg, and png are allowed", contentType)
+	}
+
+	return data, ext, nil
 }

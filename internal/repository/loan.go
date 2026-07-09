@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/entity"
@@ -18,6 +19,7 @@ type LoanRepository interface {
 	GetLoanByID(ctx context.Context, loanID uint64) (*entity.Loan, error)
 	GetLoanByIDForUpdate(ctx context.Context, loanID uint64) (*entity.Loan, error)
 	UpdateLoanApprovalProof(ctx context.Context, staffID, loanID uint64, proofImagePath string) error
+	UpdateLoanDisbursement(ctx context.Context, staffID, loanID uint64, borrowerSignaturePath string, disbursementDate time.Time) error
 	UpdateLoanStatus(ctx context.Context, loanID uint64, status entity.Status) error
 	WithTx(tx *sqlx.Tx) LoanRepository
 }
@@ -118,5 +120,32 @@ func (r *loanRepository) UpdateLoanApprovalProof(ctx context.Context, staffID, l
 	if err != nil {
 		return err
 	}
+	return nil
+}
+
+func (r *loanRepository) UpdateLoanDisbursement(ctx context.Context, staffID, loanID uint64, borrowerSignaturePath string, disbursementDate time.Time) error {
+	query := `
+		UPDATE loans
+		SET
+			staff_id = $1,
+			status = $2,
+			borrower_signature_image_path = $3,
+			disbursement_date = $4,
+			updated_at = now()
+		WHERE id = $5`
+
+	res, err := r.DB.ExecContext(ctx, query, staffID, entity.StatusDisbursed, borrowerSignaturePath, disbursementDate, loanID)
+	if err != nil {
+		return err
+	}
+
+	affectedRows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affectedRows == 0 {
+		return errors.New("loan not found")
+	}
+
 	return nil
 }

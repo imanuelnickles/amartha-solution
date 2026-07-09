@@ -36,3 +36,10 @@ type ApproveProposedLoanRequest struct {
 	LoanID  uint64                `form:"loan_id" binding:"required"`
 	Date    string                `form:"date" binding:"required"`
 }
+
+type DisburseLoanRequest struct {
+	Image            *multipart.FileHeader `form:"image" binding:"required"`
+	StaffID          uint64                `form:"staff_id" binding:"required"`
+	LoanID           uint64                `form:"loan_id" binding:"required"`
+	DisbursementDate string                `form:"disbursement_date" binding:"required"`
+}
