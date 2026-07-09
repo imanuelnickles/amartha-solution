@@ -33,3 +33,4 @@ go.work.sum
 
 # local files
 local/
+bin/

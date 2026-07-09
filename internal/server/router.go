@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func RegisterRoutes(rh RouteHandler) http.Handler {
+func RegisterRoutes(rh *RouteHandler) http.Handler {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	router := r.Group("v1")
@@ -14,6 +14,10 @@ func RegisterRoutes(rh RouteHandler) http.Handler {
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+
+	router.POST("/loans/simulate", rh.LoanHandler.SimulateLoan)
+	router.POST("/loans", rh.LoanHandler.ProposeLoan)
+	router.GET("/loans/:id", rh.LoanHandler.LoanStatus)
 
 	return r
 }

@@ -14,30 +14,17 @@ import (
 	"github.com/imanuelnickles/amartha-solution/internal/config"
 	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/handler"
+	"github.com/imanuelnickles/amartha-solution/internal/repository"
 	"github.com/imanuelnickles/amartha-solution/internal/server"
+	"github.com/imanuelnickles/amartha-solution/internal/usecase"
 )
 
 func main() {
 	gin.SetMode(gin.DebugMode)
 
-	config, err := config.Load()
-	if err != nil {
-		log.Fatalf("failed to load config: %v", err)
-	}
+	routeHandlers := initializeDependencies()
 
-	db := db.NewDB(config.DB)
-
-	log.Println("Pinging database :", db.Ping() == nil)
-
-	loanHandler := handler.NewLoanHandler()
-	lendHandler := handler.NewLendHandler()
-	userHandler := handler.NewUserHandler()
-
-	r := server.RegisterRoutes(server.RouteHandler{
-		LoanHandler: loanHandler,
-		LendHandler: lendHandler,
-		UserHandler: userHandler,
-	})
+	r := server.RegisterRoutes(routeHandlers)
 
 	srv := &http.Server{
 		Addr:              ":8080",
@@ -66,4 +53,29 @@ func main() {
 		log.Fatalf("server shutdown failed: %v", err)
 	}
 	log.Println("server stopped")
+}
+
+func initializeDependencies() *server.RouteHandler {
+	config, err := config.Load()
+	if err != nil {
+		log.Fatalf("failed to load config: %v", err)
+	}
+
+	db := db.NewDB(config.DB)
+
+	// initialize repositories
+	loanRepository := repository.NewLoanRepository(db)
+
+	// initialize usecases
+	loanUsecase := usecase.NewLoanUsecase(loanRepository)
+
+	// initialize handlers
+	loanHandler := handler.NewLoanHandler(loanUsecase)
+	lendHandler := handler.NewLendHandler()
+	userHandler := handler.NewUserHandler()
+	return &server.RouteHandler{
+		LoanHandler: loanHandler,
+		LendHandler: lendHandler,
+		UserHandler: userHandler,
+	}
 }
