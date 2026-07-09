@@ -3,7 +3,9 @@ package handler
 import (
 	"database/sql"
 	"errors"
+	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/imanuelnickles/amartha-solution/internal/dto"
@@ -18,6 +20,7 @@ type LoanHandler interface {
 	ProposeLoan(c *gin.Context)
 	LoanStatus(c *gin.Context)
 	SimulateLoan(c *gin.Context)
+	ApproveLoan(c *gin.Context)
 }
 
 func NewLoanHandler(loanUsecase usecase.LoanUsecase) LoanHandler {
@@ -33,11 +36,18 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 		return
 	}
 
+	proposeDate, err := time.Parse(time.DateOnly, req.ProposeDate)
+	if err != nil {
+		writeErrorResponse(c, 400, "invalid propose_date, expected format YYYY-MM-DD")
+		return
+	}
+
 	loan, err := h.loanUsecase.ProposeLoan(c.Request.Context(), usecase.ProposeLoanRequest{
-		BorrowerID: req.BorrowerID,
-		Amount:     req.Amount,
-		Rate:       req.Rate,
-		Duration:   req.Duration,
+		BorrowerID:  req.BorrowerID,
+		Amount:      req.Amount,
+		Rate:        req.Rate,
+		Duration:    req.Duration,
+		ProposeDate: proposeDate,
 	})
 	if err != nil {
 		writeErrorResponse(c, 500, "Failed to propose loan")
@@ -84,7 +94,7 @@ func (h *loanHandler) SimulateLoan(c *gin.Context) {
 		return
 	}
 
-	result, err := h.loanUsecase.SimulateLoan(c.Request.Context(), usecase.ProposeLoanRequest{
+	result, err := h.loanUsecase.SimulateLoan(c.Request.Context(), usecase.SimulateLoanRequest{
 		BorrowerID: req.BorrowerID,
 		Amount:     req.Amount,
 		Rate:       req.Rate,
@@ -101,4 +111,26 @@ func (h *loanHandler) SimulateLoan(c *gin.Context) {
 		PrincipalAmount: result.PrincipalAmount,
 		TotalPayment:    result.TotalPayment,
 	})
+}
+
+func (h *loanHandler) ApproveLoan(c *gin.Context) {
+	var req dto.ApproveProposedLoanRequest
+	if err := c.ShouldBind(&req); err != nil {
+		slog.Error("failed to bind request", "error", err)
+		writeErrorResponse(c, 400, "invalid request payload")
+		return
+	}
+
+	err := h.loanUsecase.ApproveProposedLoan(c.Request.Context(), usecase.ApproveProposedLoanRequest{
+		Image:   req.Image,
+		StaffID: req.StaffID,
+		LoanID:  req.LoanID,
+		Date:    req.Date,
+	})
+	if err != nil {
+		writeErrorResponse(c, 500, "failed to approve loan")
+		return
+	}
+
+	writeSuccessResponse(c, gin.H{"message": "loan approved successfully"})
 }

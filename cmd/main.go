@@ -16,6 +16,7 @@ import (
 	"github.com/imanuelnickles/amartha-solution/internal/handler"
 	"github.com/imanuelnickles/amartha-solution/internal/repository"
 	"github.com/imanuelnickles/amartha-solution/internal/server"
+	"github.com/imanuelnickles/amartha-solution/internal/storage"
 	"github.com/imanuelnickles/amartha-solution/internal/usecase"
 )
 
@@ -67,7 +68,8 @@ func initializeDependencies() *server.RouteHandler {
 	loanRepository := repository.NewLoanRepository(db)
 
 	// initialize usecases
-	loanUsecase := usecase.NewLoanUsecase(loanRepository)
+	storageService := storage.NewStorage()
+	loanUsecase := usecase.NewLoanUsecase(loanRepository, storageService)
 
 	// initialize handlers
 	loanHandler := handler.NewLoanHandler(loanUsecase)
