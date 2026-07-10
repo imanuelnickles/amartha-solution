@@ -41,6 +41,8 @@ func (h *lendHandler) SimulateLend(c *gin.Context) {
 	writeSuccessResponse(c, dto.SimulateLendResponse{
 		TotalProfit: result.TotalProfit,
 		TotalEquity: result.TotalEquity,
+		Duration:    result.Duration,
+		ROI:         result.ROI,
 	})
 }
 
@@ -65,6 +67,8 @@ func (h *lendHandler) Lend(c *gin.Context) {
 		InvestorID:  lend.InvestorID,
 		LoanID:      lend.LoanID,
 		Amount:      lend.Amount,
+		Duration:    lend.Duration,
+		ROI:         lend.ROI,
 		TotalProfit: lend.TotalProfit,
 		TotalEquity: lend.TotalEquity,
 		Message:     "investment submitted successfully",

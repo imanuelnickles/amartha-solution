@@ -120,7 +120,7 @@ func (w *worker) buildAgreementMail(ctx context.Context, event entity.OutboxEven
 		return entity.AgreementMail{}, fmt.Errorf("get invested amount: %v", err)
 	}
 
-	profit := amount * uint64(loan.Rate) * uint64(loan.Duration) / 100 / 12
+	profit := amount * uint64(loan.ROI) * uint64(loan.Duration) / 100 / 12
 
 	return entity.AgreementMail{
 		InvestorID:  event.InvestorID,
@@ -128,7 +128,7 @@ func (w *worker) buildAgreementMail(ctx context.Context, event entity.OutboxEven
 		Amount:      amount,
 		TotalProfit: profit,
 		TotalEquity: amount + profit,
-		Rate:        loan.Rate,
+		ROI:         loan.ROI,
 		Duration:    loan.Duration,
 	}, nil
 }

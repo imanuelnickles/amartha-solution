@@ -43,6 +43,8 @@ type SimulateLendRequest struct {
 type SimulateLendResult struct {
 	TotalProfit uint64
 	TotalEquity uint64
+	Duration    uint32
+	ROI         uint32
 }
 
 type LendRequest struct {
@@ -69,16 +71,18 @@ func (u *lendUsecase) SimulateLend(ctx context.Context, params SimulateLendReque
 		return SimulateLendResult{}, errors.New("amount cannot exceed the loan's principal amount")
 	}
 
-	rate := loan.Rate
+	roi := loan.ROI
 	duration := loan.Duration
 	amount := params.Amount
 
-	totalProfit := amount * uint64(rate) * uint64(duration) / 100 / 12
+	totalProfit := amount * uint64(roi) * uint64(duration) / 100 / 12
 	totalEquity := amount + totalProfit
 
 	return SimulateLendResult{
 		TotalProfit: totalProfit,
 		TotalEquity: totalEquity,
+		Duration:    duration,
+		ROI:         roi,
 	}, nil
 }
 
@@ -119,7 +123,7 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 		return nil, errors.New("amount exceeds the loan's remaining investable amount")
 	}
 
-	totalProfit := params.Amount * uint64(loan.Rate) * uint64(loan.Duration) / 100 / 12
+	totalProfit := params.Amount * uint64(loan.ROI) * uint64(loan.Duration) / 100 / 12
 	totalEquity := params.Amount + totalProfit
 
 	lend := &entity.Lend{
@@ -150,6 +154,9 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
+
+	lend.Duration = loan.Duration
+	lend.ROI = loan.ROI
 
 	return lend, nil
 }

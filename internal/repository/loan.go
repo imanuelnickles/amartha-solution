@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/entity"
@@ -18,8 +17,8 @@ type LoanRepository interface {
 	InsertNewLoan(ctx context.Context, e *entity.Loan) error
 	GetLoanByID(ctx context.Context, loanID uint64) (*entity.Loan, error)
 	GetLoanByIDForUpdate(ctx context.Context, loanID uint64) (*entity.Loan, error)
-	UpdateLoanApprovalProof(ctx context.Context, staffID, loanID uint64, proofImagePath string) error
-	UpdateLoanDisbursement(ctx context.Context, staffID, loanID uint64, borrowerSignaturePath string, disbursementDate time.Time) error
+	UpdateLoanApprovalProof(ctx context.Context, e *entity.Loan) error
+	UpdateLoanDisbursement(ctx context.Context, e *entity.Loan) error
 	UpdateLoanStatus(ctx context.Context, loanID uint64, status entity.Status) error
 	WithTx(tx *sqlx.Tx) LoanRepository
 }
@@ -34,23 +33,23 @@ func (r *loanRepository) WithTx(tx *sqlx.Tx) LoanRepository {
 
 func (r *loanRepository) InsertNewLoan(ctx context.Context, e *entity.Loan) error {
 	query := `
-		INSERT INTO loans (borrower_id, amount, rate, duration, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, now(), now())
+		INSERT INTO loans (borrower_id, amount, rate, roi, duration, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, now(), now())
 		RETURNING id, created_at, updated_at`
 
-	return r.DB.QueryRowxContext(ctx, query, e.BorrowerID, e.Amount, e.Rate, e.Duration, e.Status).
+	return r.DB.QueryRowxContext(ctx, query, e.BorrowerID, e.Amount, e.Rate, e.ROI, e.Duration, e.Status).
 		Scan(&e.ID, &e.CreatedAt, &e.UpdatedAt)
 }
 
 func (r *loanRepository) GetLoanByID(ctx context.Context, loanID uint64) (*entity.Loan, error) {
 	query := `
-		SELECT id, borrower_id, amount, rate, duration, status, created_at, updated_at
+		SELECT id, borrower_id, amount, rate, roi, duration, status, created_at, updated_at
 		FROM loans
 		WHERE id = $1`
 
 	e := &entity.Loan{}
 	err := r.DB.QueryRowxContext(ctx, query, loanID).
-		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.Duration, &e.Status, &e.CreatedAt, &e.UpdatedAt)
+		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -60,14 +59,14 @@ func (r *loanRepository) GetLoanByID(ctx context.Context, loanID uint64) (*entit
 
 func (r *loanRepository) GetLoanByIDForUpdate(ctx context.Context, loanID uint64) (*entity.Loan, error) {
 	query := `
-		SELECT id, borrower_id, amount, rate, duration, status, created_at, updated_at
+		SELECT id, borrower_id, amount, rate, roi, duration, status, created_at, updated_at
 		FROM loans
 		WHERE id = $1
 		FOR UPDATE`
 
 	e := &entity.Loan{}
 	err := r.DB.QueryRowxContext(ctx, query, loanID).
-		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.Duration, &e.Status, &e.CreatedAt, &e.UpdatedAt)
+		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -97,17 +96,18 @@ func (r *loanRepository) UpdateLoanStatus(ctx context.Context, loanID uint64, st
 	return nil
 }
 
-func (r *loanRepository) UpdateLoanApprovalProof(ctx context.Context, staffID, loanID uint64, proofImagePath string) error {
+func (r *loanRepository) UpdateLoanApprovalProof(ctx context.Context, e *entity.Loan) error {
 	query := `
 		UPDATE loans
-		SET 
+		SET
 			staff_id = $1,
-			status = $2, 
+			status = $2,
 			staff_proof_image_path = $3,
+			approval_date = $4,
 			updated_at = now()
-		WHERE id = $4`
+		WHERE id = $5`
 
-	res, err := r.DB.ExecContext(ctx, query, staffID, entity.StatusApproved, proofImagePath, loanID)
+	res, err := r.DB.ExecContext(ctx, query, e.StaffID, entity.StatusApproved, e.StaffProofImagePath, e.ApprovalDate, e.ID)
 	if err != nil {
 		return err
 	}
@@ -123,18 +123,17 @@ func (r *loanRepository) UpdateLoanApprovalProof(ctx context.Context, staffID, l
 	return nil
 }
 
-func (r *loanRepository) UpdateLoanDisbursement(ctx context.Context, staffID, loanID uint64, borrowerSignaturePath string, disbursementDate time.Time) error {
+func (r *loanRepository) UpdateLoanDisbursement(ctx context.Context, e *entity.Loan) error {
 	query := `
 		UPDATE loans
 		SET
-			staff_id = $1,
 			status = $2,
 			borrower_signature_image_path = $3,
 			disbursement_date = $4,
 			updated_at = now()
 		WHERE id = $5`
 
-	res, err := r.DB.ExecContext(ctx, query, staffID, entity.StatusDisbursed, borrowerSignaturePath, disbursementDate, loanID)
+	res, err := r.DB.ExecContext(ctx, query, entity.StatusDisbursed, e.BorrowerSignatureImagePath, e.DisbursementDate, e.ID)
 	if err != nil {
 		return err
 	}

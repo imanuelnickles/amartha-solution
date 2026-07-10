@@ -26,6 +26,7 @@ type LoanStatusResponse struct {
 	BorrowerID uint64 `json:"borrower_id"`
 	Amount     uint64 `json:"amount"`
 	Rate       uint32 `json:"rate"`
+	ROI        uint32 `json:"roi"`
 	Duration   uint32 `json:"duration"`
 	Status     string `json:"status"`
 }

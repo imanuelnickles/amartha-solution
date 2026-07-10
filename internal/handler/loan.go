@@ -77,6 +77,7 @@ func (h *loanHandler) LoanStatus(c *gin.Context) {
 		BorrowerID: loan.BorrowerID,
 		Amount:     loan.Amount,
 		Rate:       loan.Rate,
+		ROI:        loan.ROI,
 		Duration:   loan.Duration,
 		Status:     string(loan.Status),
 	})
@@ -116,11 +117,17 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 		return
 	}
 
-	err := h.loanUsecase.ApproveProposedLoan(c.Request.Context(), usecase.ApproveProposedLoanRequest{
+	approvalDate, err := time.Parse(time.DateOnly, req.Date)
+	if err != nil {
+		writeErrorResponse(c, 400, "invalid date, expected format YYYY-MM-DD")
+		return
+	}
+
+	err = h.loanUsecase.ApproveProposedLoan(c.Request.Context(), usecase.ApproveProposedLoanRequest{
 		Image:   req.Image,
 		StaffID: req.StaffID,
 		LoanID:  req.LoanID,
-		Date:    req.Date,
+		Date:    approvalDate,
 	})
 	if err != nil {
 		slog.Error("failed to approve loan", "error", err)

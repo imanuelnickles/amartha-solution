@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS loans (
     borrower_id                 BIGINT NOT NULL,
     amount                      BIGINT NOT NULL,
     rate                        INTEGER NOT NULL,
+    roi                         INTEGER NOT NULL,
     duration                    INTEGER NOT NULL,
     status                      TEXT NOT NULL,
     staff_id                    BIGINT DEFAULT 0,

@@ -14,9 +14,17 @@ import (
 	"github.com/imanuelnickles/amartha-solution/internal/storage"
 )
 
+const platformMarginPercent uint32 = 2
+
 var allowedProofImageExtensions = map[string]string{
 	"image/jpeg": "jpg",
 	"image/png":  "png",
+}
+
+var allowedDisbursementDocExtensions = map[string]string{
+	"image/jpeg":      "jpg",
+	"image/png":       "png",
+	"application/pdf": "pdf",
 }
 
 type loanUsecase struct {
@@ -57,7 +65,7 @@ type ApproveProposedLoanRequest struct {
 	Image   *multipart.FileHeader
 	LoanID  uint64
 	StaffID uint64
-	Date    string
+	Date    time.Time
 }
 
 type DisburseLoadRequest struct {
@@ -96,6 +104,9 @@ func (r SimulateLoanRequest) Validate() error {
 	if r.Rate > 100 {
 		return errors.New("rate must be between 0 and 100")
 	}
+	if r.Rate <= platformMarginPercent {
+		return fmt.Errorf("rate must be greater than the platform margin of %d%%", platformMarginPercent)
+	}
 	return nil
 }
 
@@ -109,7 +120,7 @@ func (r ApproveProposedLoanRequest) Validate() error {
 	if r.Image == nil {
 		return errors.New("image is required")
 	}
-	if r.Date == "" {
+	if r.Date.IsZero() {
 		return errors.New("date is required")
 	}
 	return nil
@@ -127,6 +138,9 @@ func (r ProposeLoanRequest) Validate() error {
 	}
 	if r.Rate > 100 {
 		return errors.New("rate must be between 0 and 100")
+	}
+	if r.Rate <= platformMarginPercent {
+		return fmt.Errorf("rate must be greater than the platform margin of %d%%", platformMarginPercent)
 	}
 	return nil
 }
@@ -163,6 +177,7 @@ func (u *loanUsecase) ProposeLoan(ctx context.Context, params ProposeLoanRequest
 		BorrowerID: params.BorrowerID,
 		Amount:     params.Amount,
 		Rate:       params.Rate,
+		ROI:        params.Rate - platformMarginPercent,
 		Duration:   params.Duration,
 		Status:     entity.StatusProposed,
 	}
@@ -199,7 +214,7 @@ func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApprovePro
 		return fmt.Errorf("cannot approve loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
 	}
 
-	fileData, ext, err := readAndValidateProofImage(params.Image)
+	fileData, ext, err := readAndValidateFile(params.Image, allowedProofImageExtensions)
 	if err != nil {
 		return err
 	}
@@ -213,7 +228,11 @@ func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApprovePro
 
 	proofImagePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
 
-	return u.loanRepository.UpdateLoanApprovalProof(ctx, params.StaffID, params.LoanID, proofImagePath)
+	loan.StaffID = params.StaffID
+	loan.StaffProofImagePath = proofImagePath
+	loan.ApprovalDate = params.Date
+
+	return u.loanRepository.UpdateLoanApprovalProof(ctx, loan)
 }
 
 func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseLoadRequest) error {
@@ -226,11 +245,15 @@ func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseL
 		return fmt.Errorf("failed to get loan: %w", err)
 	}
 
+	if loan.StaffID != params.StaffID {
+		return fmt.Errorf("staff_id that disburse loan not same")
+	}
+
 	if !loan.Status.CanTransitionTo(entity.StatusDisbursed) {
 		return fmt.Errorf("cannot disburse loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
 	}
 
-	fileData, ext, err := readAndValidateProofImage(params.Image)
+	fileData, ext, err := readAndValidateFile(params.Image, allowedDisbursementDocExtensions)
 	if err != nil {
 		return err
 	}
@@ -244,25 +267,28 @@ func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseL
 
 	signaturePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
 
-	return u.loanRepository.UpdateLoanDisbursement(ctx, params.StaffID, params.LoanID, signaturePath, params.DisbursementDate)
+	loan.BorrowerSignatureImagePath = signaturePath
+	loan.DisbursementDate = params.DisbursementDate
+
+	return u.loanRepository.UpdateLoanDisbursement(ctx, loan)
 }
 
-func readAndValidateProofImage(fileHeader *multipart.FileHeader) (data []byte, ext string, err error) {
+func readAndValidateFile(fileHeader *multipart.FileHeader, allowed map[string]string) (data []byte, ext string, err error) {
 	file, err := fileHeader.Open()
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to open image: %w", err)
+		return nil, "", fmt.Errorf("failed to open file: %w", err)
 	}
 	defer file.Close()
 
 	data, err = io.ReadAll(file)
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to read image: %w", err)
+		return nil, "", fmt.Errorf("failed to read file: %w", err)
 	}
 
 	contentType := http.DetectContentType(data)
-	ext, ok := allowedProofImageExtensions[contentType]
+	ext, ok := allowed[contentType]
 	if !ok {
-		return nil, "", fmt.Errorf("unsupported image type %q: only jpg, jpeg, and png are allowed", contentType)
+		return nil, "", fmt.Errorf("unsupported file type %q", contentType)
 	}
 
 	return data, ext, nil

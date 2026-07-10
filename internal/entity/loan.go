@@ -9,6 +9,7 @@ type Loan struct {
 	BorrowerID                 uint64
 	Amount                     uint64
 	Rate                       uint32
+	ROI                        uint32
 	Duration                   uint32
 	Status                     Status
 	StaffID                    uint64

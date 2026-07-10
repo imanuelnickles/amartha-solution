@@ -9,6 +9,8 @@ type SimulateLendRequest struct {
 type SimulateLendResponse struct {
 	TotalProfit uint64 `json:"total_profit"`
 	TotalEquity uint64 `json:"total_equity"`
+	Duration    uint32 `json:"duration"`
+	ROI         uint32 `json:"roi"`
 }
 
 type LendRequest struct {
@@ -23,5 +25,7 @@ type LendResponse struct {
 	Amount      uint64 `json:"amount"`
 	TotalProfit uint64 `json:"total_profit"`
 	TotalEquity uint64 `json:"total_equity"`
+	Duration    uint32 `json:"duration"`
+	ROI         uint32 `json:"roi"`
 	Message     string `json:"message"`
 }

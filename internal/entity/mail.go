@@ -6,6 +6,6 @@ type AgreementMail struct {
 	Amount      uint64
 	TotalProfit uint64
 	TotalEquity uint64
-	Rate        uint32
+	ROI         uint32
 	Duration    uint32
 }
