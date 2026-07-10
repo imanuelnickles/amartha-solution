@@ -3,11 +3,13 @@ package handler
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/imanuelnickles/amartha-solution/internal/dto"
+	"github.com/imanuelnickles/amartha-solution/internal/entity"
 	"github.com/imanuelnickles/amartha-solution/internal/usecase"
 )
 
 type lendHandler struct {
 	lendUsecase usecase.LendUsecase
+	userUsecase usecase.UserUsecase
 }
 
 type LendHandler interface {
@@ -15,9 +17,10 @@ type LendHandler interface {
 	Lend(c *gin.Context)
 }
 
-func NewLendHandler(lendUsecase usecase.LendUsecase) LendHandler {
+func NewLendHandler(lendUsecase usecase.LendUsecase, userUsecase usecase.UserUsecase) LendHandler {
 	return &lendHandler{
 		lendUsecase: lendUsecase,
+		userUsecase: userUsecase,
 	}
 }
 
@@ -25,6 +28,11 @@ func (h *lendHandler) SimulateLend(c *gin.Context) {
 	var req dto.SimulateLendRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeErrorResponse(c, 400, "Invalid request payload")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.InvestorID, []entity.Role{entity.RoleInvestor}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
@@ -50,6 +58,11 @@ func (h *lendHandler) Lend(c *gin.Context) {
 	var req dto.LendRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeErrorResponse(c, 400, "Invalid request payload")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.InvestorID, []entity.Role{entity.RoleInvestor}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 

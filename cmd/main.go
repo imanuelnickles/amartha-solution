@@ -95,8 +95,8 @@ func initializeDependencies() (*server.RouteHandler, outbox.Worker) {
 	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, userRepository, mailService, pdfGenerator)
 
 	// initialize handlers
-	loanHandler := handler.NewLoanHandler(loanUsecase)
-	lendHandler := handler.NewLendHandler(lendUsecase)
+	loanHandler := handler.NewLoanHandler(loanUsecase, userUsecase)
+	lendHandler := handler.NewLendHandler(lendUsecase, userUsecase)
 	userHandler := handler.NewUserHandler(userUsecase)
 	agreementHandler := handler.NewAgreementHandler("./local/agreements")
 

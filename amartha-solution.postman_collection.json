@@ -84,8 +84,17 @@
         "auth": {
           "type": "noauth"
         },
-        "method": "GET",
+        "method": "POST",
         "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"borrower_id\":1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
         "url": {
           "raw": "http://localhost:8080/v1/loans/1",
           "protocol": "http",
@@ -211,7 +220,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n    \"investor_id\": 5,\n    \"loan_id\": 2,\n    \"amount\": 1000000\n  }",
+          "raw": "{\n    \"investor_id\": 5,\n    \"loan_id\": 1,\n    \"amount\": 1000000\n  }",
           "options": {
             "raw": {
               "language": "json"
@@ -252,7 +261,7 @@
             {
               "type": "text",
               "key": "staff_id",
-              "value": "1"
+              "value": "5"
             },
             {
               "type": "text",

@@ -9,11 +9,13 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/imanuelnickles/amartha-solution/internal/dto"
+	"github.com/imanuelnickles/amartha-solution/internal/entity"
 	"github.com/imanuelnickles/amartha-solution/internal/usecase"
 )
 
 type loanHandler struct {
 	loanUsecase usecase.LoanUsecase
+	userUsecase usecase.UserUsecase
 }
 
 type LoanHandler interface {
@@ -24,16 +26,22 @@ type LoanHandler interface {
 	DisburseLoan(c *gin.Context)
 }
 
-func NewLoanHandler(loanUsecase usecase.LoanUsecase) LoanHandler {
+func NewLoanHandler(loanUsecase usecase.LoanUsecase, userUsecase usecase.UserUsecase) LoanHandler {
 	return &loanHandler{
 		loanUsecase: loanUsecase,
+		userUsecase: userUsecase,
 	}
 }
 
 func (h *loanHandler) ProposeLoan(c *gin.Context) {
 	var req dto.ProposeLoanRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeErrorResponse(c, 400, "Invalid request payload")
+		writeErrorResponse(c, 400, "invalid request payload")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.BorrowerID, []entity.Role{entity.RoleBorrower}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
@@ -56,9 +64,20 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 }
 
 func (h *loanHandler) LoanStatus(c *gin.Context) {
+	var req dto.LoanStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeErrorResponse(c, 400, "invalid request payload")
+		return
+	}
+
 	loanID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		writeErrorResponse(c, 400, "Invalid loan id")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.BorrowerID, []entity.Role{entity.RoleBorrower}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
@@ -87,6 +106,11 @@ func (h *loanHandler) SimulateLoan(c *gin.Context) {
 	var req dto.ProposeLoanRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeErrorResponse(c, 400, "Invalid request payload")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.BorrowerID, []entity.Role{entity.RoleBorrower}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
@@ -123,6 +147,11 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 		return
 	}
 
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.StaffID, []entity.Role{entity.RoleStaff}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
+		return
+	}
+
 	err = h.loanUsecase.ApproveProposedLoan(c.Request.Context(), usecase.ApproveProposedLoanRequest{
 		Image:   req.Image,
 		StaffID: req.StaffID,
@@ -149,6 +178,11 @@ func (h *loanHandler) DisburseLoan(c *gin.Context) {
 	disbursementDate, err := time.Parse(time.DateOnly, req.DisbursementDate)
 	if err != nil {
 		writeErrorResponse(c, 400, "invalid disbursement_date, expected format YYYY-MM-DD")
+		return
+	}
+
+	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.StaffID, []entity.Role{entity.RoleStaff}); err != nil {
+		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
