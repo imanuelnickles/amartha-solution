@@ -15,6 +15,8 @@ type lendRepository struct {
 type LendRepository interface {
 	InsertInvest(ctx context.Context, lend *entity.Lend) error
 	SumInvestedByLoanID(ctx context.Context, loanID uint64) (uint64, error)
+	GetInvestorsByLoanID(ctx context.Context, loanID uint64) ([]entity.Lend, error)
+	GetInvestedAmount(ctx context.Context, investorID, loanID uint64) (uint64, error)
 	WithTx(tx *sqlx.Tx) LendRepository
 }
 
@@ -44,4 +46,40 @@ func (r *lendRepository) SumInvestedByLoanID(ctx context.Context, loanID uint64)
 	}
 
 	return total, nil
+}
+
+func (r *lendRepository) GetInvestedAmount(ctx context.Context, investorID, loanID uint64) (uint64, error) {
+	query := `SELECT COALESCE(SUM(amount), 0) FROM invested WHERE investor_id = $1 AND loan_id = $2`
+
+	var total uint64
+	if err := r.DB.QueryRowxContext(ctx, query, investorID, loanID).Scan(&total); err != nil {
+		return 0, err
+	}
+
+	return total, nil
+}
+
+func (r *lendRepository) GetInvestorsByLoanID(ctx context.Context, loanID uint64) ([]entity.Lend, error) {
+	query := `
+		SELECT investor_id, SUM(amount) AS amount
+		FROM invested
+		WHERE loan_id = $1
+		GROUP BY investor_id`
+
+	rows, err := r.DB.QueryxContext(ctx, query, loanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var lends []entity.Lend
+	for rows.Next() {
+		lend := entity.Lend{LoanID: loanID}
+		if err := rows.Scan(&lend.InvestorID, &lend.Amount); err != nil {
+			return nil, err
+		}
+		lends = append(lends, lend)
+	}
+
+	return lends, rows.Err()
 }

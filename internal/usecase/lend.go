@@ -14,9 +14,10 @@ import (
 const lendTransactionTimeout = 5 * time.Second
 
 type lendUsecase struct {
-	lendRepository repository.LendRepository
-	loanRepository repository.LoanRepository
-	transactor     db.Transactor
+	lendRepository   repository.LendRepository
+	loanRepository   repository.LoanRepository
+	outboxRepository repository.OutboxRepository
+	transactor       db.Transactor
 }
 
 type LendUsecase interface {
@@ -24,11 +25,12 @@ type LendUsecase interface {
 	Lend(ctx context.Context, params LendRequest) (*entity.Lend, error)
 }
 
-func NewLendUsecase(lendRepository repository.LendRepository, loanRepository repository.LoanRepository, transactor db.Transactor) LendUsecase {
+func NewLendUsecase(lendRepository repository.LendRepository, loanRepository repository.LoanRepository, outboxRepository repository.OutboxRepository, transactor db.Transactor) LendUsecase {
 	return &lendUsecase{
-		lendRepository: lendRepository,
-		loanRepository: loanRepository,
-		transactor:     transactor,
+		lendRepository:   lendRepository,
+		loanRepository:   loanRepository,
+		outboxRepository: outboxRepository,
+		transactor:       transactor,
 	}
 }
 
@@ -96,6 +98,7 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 
 	loanRepo := u.loanRepository.WithTx(tx)
 	lendRepo := u.lendRepository.WithTx(tx)
+	outboxRepo := u.outboxRepository.WithTx(tx)
 
 	loan, err := loanRepo.GetLoanByIDForUpdate(txCtx, params.LoanID)
 	if err != nil {
@@ -138,7 +141,10 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 		if err := loanRepo.UpdateLoanStatus(txCtx, params.LoanID, entity.StatusInvested); err != nil {
 			return nil, fmt.Errorf("failed to update loan status: %w", err)
 		}
-		// TODO : send notification signal generate to mail service to send email to investors.
+
+		if err := u.enqueueAgreementEvents(txCtx, lendRepo, outboxRepo, loan); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -146,4 +152,27 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 	}
 
 	return lend, nil
+}
+
+func (u *lendUsecase) enqueueAgreementEvents(ctx context.Context, lendRepo repository.LendRepository, outboxRepo repository.OutboxRepository, loan *entity.Loan) error {
+	investors, err := lendRepo.GetInvestorsByLoanID(ctx, loan.ID)
+	if err != nil {
+		return fmt.Errorf("failed to get investors: %w", err)
+	}
+
+	events := make([]entity.OutboxEvent, 0, len(investors))
+	for _, investor := range investors {
+		events = append(events, entity.OutboxEvent{
+			EventType:  entity.OutboxEventLoanInvestedAgreement,
+			InvestorID: investor.InvestorID,
+			LoanID:     loan.ID,
+			Status:     entity.OutboxStatusPending,
+		})
+	}
+
+	if err := outboxRepo.InsertOutboxEvents(ctx, events); err != nil {
+		return fmt.Errorf("failed to enqueue agreement events: %w", err)
+	}
+
+	return nil
 }

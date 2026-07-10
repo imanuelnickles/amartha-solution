@@ -14,6 +14,8 @@ import (
 	"github.com/imanuelnickles/amartha-solution/internal/config"
 	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/handler"
+	"github.com/imanuelnickles/amartha-solution/internal/mail"
+	"github.com/imanuelnickles/amartha-solution/internal/outbox"
 	"github.com/imanuelnickles/amartha-solution/internal/repository"
 	"github.com/imanuelnickles/amartha-solution/internal/server"
 	"github.com/imanuelnickles/amartha-solution/internal/storage"
@@ -23,7 +25,10 @@ import (
 func main() {
 	gin.SetMode(gin.DebugMode)
 
-	routeHandlers := initializeDependencies()
+	routeHandlers, outboxWorker := initializeDependencies()
+
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	outboxWorker.Start(workerCtx)
 
 	r := server.RegisterRoutes(routeHandlers)
 
@@ -53,10 +58,15 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Fatalf("server shutdown failed: %v", err)
 	}
+
+	// stop accepting new work, then wait for the worker's current batch to drain.
+	stopWorker()
+	outboxWorker.Stop()
+
 	log.Println("server stopped")
 }
 
-func initializeDependencies() *server.RouteHandler {
+func initializeDependencies() (*server.RouteHandler, outbox.Worker) {
 	config, err := config.Load()
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
@@ -64,14 +74,21 @@ func initializeDependencies() *server.RouteHandler {
 
 	db := db.NewDB(config.DB)
 
+	// initialize services
+	storageService := storage.NewStorage()
+	mailService := mail.NewMail()
+
 	// initialize repositories
 	loanRepository := repository.NewLoanRepository(db)
 	lendRepository := repository.NewLendRepository(db)
+	outboxRepository := repository.NewOutboxRepository(db)
 
 	// initialize usecases
-	storageService := storage.NewStorage()
 	loanUsecase := usecase.NewLoanUsecase(loanRepository, storageService)
-	lendUsecase := usecase.NewLendUsecase(lendRepository, loanRepository, db)
+	lendUsecase := usecase.NewLendUsecase(lendRepository, loanRepository, outboxRepository, db)
+
+	// initialize workers
+	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, mailService)
 
 	// initialize handlers
 	loanHandler := handler.NewLoanHandler(loanUsecase)
@@ -81,5 +98,5 @@ func initializeDependencies() *server.RouteHandler {
 		LoanHandler: loanHandler,
 		LendHandler: lendHandler,
 		UserHandler: userHandler,
-	}
+	}, outboxWorker
 }

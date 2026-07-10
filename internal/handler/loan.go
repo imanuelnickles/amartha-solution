@@ -123,7 +123,7 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 		Date:    req.Date,
 	})
 	if err != nil {
-		slog.Error("failed to approve loan ,error :", err)
+		slog.Error("failed to approve loan", "error", err)
 		writeErrorResponse(c, 500, "failed to approve loan")
 		return
 	}

@@ -1,6 +1,3 @@
-run:
-	go run cmd/main.go
-
 ENV_FILE = .env
 ifneq ($(wildcard $(ENV_FILE)),)
 include .env
@@ -17,6 +14,9 @@ MIGRATION_TOOL_EXISTS = 0
 ifneq ("$(wildcard $(CUR_DIR)/bin/migrate)","")
     MIGRATION_TOOL_EXISTS = 1
 endif
+
+run:
+	go run cmd/main.go
 
 bin:
 	@mkdir -p bin
