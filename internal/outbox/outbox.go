@@ -9,6 +9,7 @@ import (
 
 	"github.com/imanuelnickles/amartha-solution/internal/entity"
 	"github.com/imanuelnickles/amartha-solution/internal/mail"
+	"github.com/imanuelnickles/amartha-solution/internal/pdf"
 	"github.com/imanuelnickles/amartha-solution/internal/repository"
 )
 
@@ -28,22 +29,26 @@ type worker struct {
 	lendRepository   repository.LendRepository
 	userRepository   repository.UserRepository
 	mail             mail.Mail
+	pdf              pdf.Generator
 	pollInterval     time.Duration
 	batchSize        int
+	hostDomain       string
 
 	wg     sync.WaitGroup
 	cancel context.CancelFunc
 }
 
-func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, userRepository repository.UserRepository, mail mail.Mail) Worker {
+func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, userRepository repository.UserRepository, mail mail.Mail, pdf pdf.Generator) Worker {
 	return &worker{
 		outboxRepository: outboxRepository,
 		loanRepository:   loanRepository,
 		lendRepository:   lendRepository,
 		userRepository:   userRepository,
 		mail:             mail,
+		pdf:              pdf,
 		pollInterval:     defaultPollInterval,
 		batchSize:        defaultBatchSize,
+		hostDomain:       "http://localhost:8080",
 	}
 }
 
@@ -96,6 +101,16 @@ func (w *worker) processBatch(ctx context.Context) {
 			}
 			continue
 		}
+
+		if err := w.pdf.SaveAgreement(msg, ""); err != nil {
+			slog.Error("outbox: failed to save agreement pdf", "event_id", event.ID, "error", err)
+			if markErr := w.outboxRepository.MarkFailed(ctx, event.ID, err.Error()); markErr != nil {
+				slog.Error("outbox: failed to mark event failed", "event_id", event.ID, "error", markErr)
+			}
+			continue
+		}
+
+		msg.DocumentFile = fmt.Sprintf("%s/v1/agreements/loans/%d/investors/%d", w.hostDomain, event.LoanID, event.InvestorID)
 
 		if err := w.mail.Send(ctx, msg); err != nil {
 			slog.Error("outbox: failed to send event", "event_id", event.ID, "error", err)

@@ -27,5 +27,7 @@ func RegisterRoutes(rh *RouteHandler) http.Handler {
 	router.POST("/users", rh.UserHandler.CreateUser)
 	router.GET("/users/:id", rh.UserHandler.GetUser)
 
+	router.GET("/agreements/loans/:loanID/investors/:investorID", rh.AgreementHandler.GetAgreement)
+
 	return r
 }

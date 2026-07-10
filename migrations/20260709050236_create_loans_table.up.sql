@@ -8,9 +8,9 @@ CREATE TABLE IF NOT EXISTS loans (
     status                      TEXT NOT NULL,
     staff_id                    BIGINT DEFAULT 0,
     staff_proof_image_path      VARCHAR(255),
-    approval_date               TIMESTAMP WITH TIME ZONE,
+    approval_date               DATE,
     borrower_signature_image_path     VARCHAR(255),
-    disbursement_date           TIMESTAMP WITH TIME ZONE,
+    disbursement_date           DATE,
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );

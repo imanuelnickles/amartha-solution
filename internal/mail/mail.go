@@ -29,6 +29,7 @@ func (m *mail) Send(ctx context.Context, msg entity.AgreementMail) error {
 		"amount", msg.Amount,
 		"total_profit", msg.TotalProfit,
 		"total_equity", msg.TotalEquity,
+		"document_file", msg.DocumentFile,
 	)
 	return nil
 }

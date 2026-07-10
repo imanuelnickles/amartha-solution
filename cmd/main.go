@@ -16,6 +16,7 @@ import (
 	"github.com/imanuelnickles/amartha-solution/internal/handler"
 	"github.com/imanuelnickles/amartha-solution/internal/mail"
 	"github.com/imanuelnickles/amartha-solution/internal/outbox"
+	"github.com/imanuelnickles/amartha-solution/internal/pdf"
 	"github.com/imanuelnickles/amartha-solution/internal/repository"
 	"github.com/imanuelnickles/amartha-solution/internal/server"
 	"github.com/imanuelnickles/amartha-solution/internal/storage"
@@ -77,6 +78,7 @@ func initializeDependencies() (*server.RouteHandler, outbox.Worker) {
 	// initialize services
 	storageService := storage.NewStorage()
 	mailService := mail.NewMail()
+	pdfGenerator := pdf.NewGenerator()
 
 	// initialize repositories
 	loanRepository := repository.NewLoanRepository(db)
@@ -90,15 +92,18 @@ func initializeDependencies() (*server.RouteHandler, outbox.Worker) {
 	userUsecase := usecase.NewUserUsecase(userRepository)
 
 	// initialize workers
-	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, userRepository, mailService)
+	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, userRepository, mailService, pdfGenerator)
 
 	// initialize handlers
 	loanHandler := handler.NewLoanHandler(loanUsecase)
 	lendHandler := handler.NewLendHandler(lendUsecase)
 	userHandler := handler.NewUserHandler(userUsecase)
+	agreementHandler := handler.NewAgreementHandler("./local/agreements")
+
 	return &server.RouteHandler{
-		LoanHandler: loanHandler,
-		LendHandler: lendHandler,
-		UserHandler: userHandler,
+		LoanHandler:      loanHandler,
+		LendHandler:      lendHandler,
+		UserHandler:      userHandler,
+		AgreementHandler: agreementHandler,
 	}, outboxWorker
 }
