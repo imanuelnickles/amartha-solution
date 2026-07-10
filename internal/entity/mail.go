@@ -2,6 +2,7 @@ package entity
 
 type AgreementMail struct {
 	InvestorID  uint64
+	Email       string
 	LoanID      uint64
 	Amount      uint64
 	TotalProfit uint64

@@ -26,6 +26,7 @@ type worker struct {
 	outboxRepository repository.OutboxRepository
 	loanRepository   repository.LoanRepository
 	lendRepository   repository.LendRepository
+	userRepository   repository.UserRepository
 	mail             mail.Mail
 	pollInterval     time.Duration
 	batchSize        int
@@ -34,11 +35,12 @@ type worker struct {
 	cancel context.CancelFunc
 }
 
-func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, mail mail.Mail) Worker {
+func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, userRepository repository.UserRepository, mail mail.Mail) Worker {
 	return &worker{
 		outboxRepository: outboxRepository,
 		loanRepository:   loanRepository,
 		lendRepository:   lendRepository,
+		userRepository:   userRepository,
 		mail:             mail,
 		pollInterval:     defaultPollInterval,
 		batchSize:        defaultBatchSize,
@@ -120,10 +122,16 @@ func (w *worker) buildAgreementMail(ctx context.Context, event entity.OutboxEven
 		return entity.AgreementMail{}, fmt.Errorf("get invested amount: %v", err)
 	}
 
+	investor, err := w.userRepository.GetUserByID(ctx, event.InvestorID)
+	if err != nil {
+		return entity.AgreementMail{}, fmt.Errorf("get investor: %v", err)
+	}
+
 	profit := amount * uint64(loan.ROI) * uint64(loan.Duration) / 100 / 12
 
 	return entity.AgreementMail{
 		InvestorID:  event.InvestorID,
+		Email:       investor.Email,
 		LoanID:      event.LoanID,
 		Amount:      amount,
 		TotalProfit: profit,

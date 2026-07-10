@@ -82,18 +82,20 @@ func initializeDependencies() (*server.RouteHandler, outbox.Worker) {
 	loanRepository := repository.NewLoanRepository(db)
 	lendRepository := repository.NewLendRepository(db)
 	outboxRepository := repository.NewOutboxRepository(db)
+	userRepository := repository.NewUserRepository(db)
 
 	// initialize usecases
 	loanUsecase := usecase.NewLoanUsecase(loanRepository, storageService)
 	lendUsecase := usecase.NewLendUsecase(lendRepository, loanRepository, outboxRepository, db)
+	userUsecase := usecase.NewUserUsecase(userRepository)
 
 	// initialize workers
-	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, mailService)
+	outboxWorker := outbox.NewWorker(outboxRepository, loanRepository, lendRepository, userRepository, mailService)
 
 	// initialize handlers
 	loanHandler := handler.NewLoanHandler(loanUsecase)
 	lendHandler := handler.NewLendHandler(lendUsecase)
-	userHandler := handler.NewUserHandler()
+	userHandler := handler.NewUserHandler(userUsecase)
 	return &server.RouteHandler{
 		LoanHandler: loanHandler,
 		LendHandler: lendHandler,

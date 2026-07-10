@@ -24,6 +24,7 @@ func (m *mail) Send(ctx context.Context, msg entity.AgreementMail) error {
 	//  for now just print
 	slog.Info("mail: sending agreement email",
 		"investor_id", msg.InvestorID,
+		"email", msg.Email,
 		"loan_id", msg.LoanID,
 		"amount", msg.Amount,
 		"total_profit", msg.TotalProfit,

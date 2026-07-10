@@ -24,5 +24,8 @@ func RegisterRoutes(rh *RouteHandler) http.Handler {
 	router.POST("/lends/simulate", rh.LendHandler.SimulateLend)
 	router.POST("/lends", rh.LendHandler.Lend)
 
+	router.POST("/users", rh.UserHandler.CreateUser)
+	router.GET("/users/:id", rh.UserHandler.GetUser)
+
 	return r
 }
