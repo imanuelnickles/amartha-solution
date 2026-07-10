@@ -40,16 +40,23 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 		return
 	}
 
+	idempotencyKey := c.GetHeader("X-Idempotency-Key")
+	if idempotencyKey == "" {
+		writeErrorResponse(c, 400, "X-Idempotency-Key header is required")
+		return
+	}
+
 	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.BorrowerID, []entity.Role{entity.RoleBorrower}); err != nil {
 		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
 	loan, err := h.loanUsecase.ProposeLoan(c.Request.Context(), usecase.ProposeLoanRequest{
-		BorrowerID: req.BorrowerID,
-		Amount:     req.Amount,
-		Rate:       req.Rate,
-		Duration:   req.Duration,
+		BorrowerID:     req.BorrowerID,
+		Amount:         req.Amount,
+		Rate:           req.Rate,
+		Duration:       req.Duration,
+		IdempotencyKey: idempotencyKey,
 	})
 	if err != nil {
 		slog.Error("failed to propose loan", "error", err)

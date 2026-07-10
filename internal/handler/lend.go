@@ -61,15 +61,22 @@ func (h *lendHandler) Lend(c *gin.Context) {
 		return
 	}
 
+	idempotencyKey := c.GetHeader("X-Idempotency-Key")
+	if idempotencyKey == "" {
+		writeErrorResponse(c, 400, "X-Idempotency-Key header is required")
+		return
+	}
+
 	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.InvestorID, []entity.Role{entity.RoleInvestor}); err != nil {
 		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 
 	lend, err := h.lendUsecase.Lend(c.Request.Context(), usecase.LendRequest{
-		InvestorID: req.InvestorID,
-		LoanID:     req.LoanID,
-		Amount:     req.Amount,
+		InvestorID:     req.InvestorID,
+		LoanID:         req.LoanID,
+		Amount:         req.Amount,
+		IdempotencyKey: idempotencyKey,
 	})
 	if err != nil {
 		writeErrorResponse(c, 500, "Failed to process lend")

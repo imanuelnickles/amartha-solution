@@ -39,3 +39,6 @@ migration: tool-migrate
 
 migrate: tool-migrate
 	${CUR_DIR}/bin/migrate -path ${CUR_DIR}/migrations/ -database "$(DB)" -verbose up
+
+mockgen:
+	./generate_mock_unix.sh

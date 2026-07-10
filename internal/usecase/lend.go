@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -14,10 +15,11 @@ import (
 const lendTransactionTimeout = 5 * time.Second
 
 type lendUsecase struct {
-	lendRepository   repository.LendRepository
-	loanRepository   repository.LoanRepository
-	outboxRepository repository.OutboxRepository
-	transactor       db.Transactor
+	lendRepository        repository.LendRepository
+	loanRepository        repository.LoanRepository
+	outboxRepository      repository.OutboxRepository
+	idempotencyRepository repository.IdempotencyRepository
+	transactor            db.Transactor
 }
 
 type LendUsecase interface {
@@ -25,12 +27,13 @@ type LendUsecase interface {
 	Lend(ctx context.Context, params LendRequest) (*entity.Lend, error)
 }
 
-func NewLendUsecase(lendRepository repository.LendRepository, loanRepository repository.LoanRepository, outboxRepository repository.OutboxRepository, transactor db.Transactor) LendUsecase {
+func NewLendUsecase(lendRepository repository.LendRepository, loanRepository repository.LoanRepository, outboxRepository repository.OutboxRepository, idempotencyRepository repository.IdempotencyRepository, transactor db.Transactor) LendUsecase {
 	return &lendUsecase{
-		lendRepository:   lendRepository,
-		loanRepository:   loanRepository,
-		outboxRepository: outboxRepository,
-		transactor:       transactor,
+		lendRepository:        lendRepository,
+		loanRepository:        loanRepository,
+		outboxRepository:      outboxRepository,
+		idempotencyRepository: idempotencyRepository,
+		transactor:            transactor,
 	}
 }
 
@@ -48,9 +51,10 @@ type SimulateLendResult struct {
 }
 
 type LendRequest struct {
-	InvestorID uint64
-	LoanID     uint64
-	Amount     uint64
+	InvestorID     uint64
+	LoanID         uint64
+	Amount         uint64
+	IdempotencyKey string
 }
 
 func (u *lendUsecase) SimulateLend(ctx context.Context, params SimulateLendRequest) (SimulateLendResult, error) {
@@ -90,6 +94,9 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 	if params.Amount == 0 {
 		return nil, errors.New("amount must be greater than zero")
 	}
+	if params.IdempotencyKey == "" {
+		return nil, errors.New("idempotency key is required")
+	}
 
 	txCtx, cancel := context.WithTimeout(ctx, lendTransactionTimeout)
 	defer cancel()
@@ -102,7 +109,25 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 
 	loanRepo := u.loanRepository.WithTx(tx)
 	lendRepo := u.lendRepository.WithTx(tx)
-	outboxRepo := u.outboxRepository.WithTx(tx)
+	idempotencyRepo := u.idempotencyRepository.WithTx(tx)
+
+	reserved, err := idempotencyRepo.ReserveKey(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to reserve idempotency key: %w", err)
+	}
+
+	if !reserved {
+		response, err := idempotencyRepo.GetResponse(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get idempotent response: %w", err)
+		}
+
+		var lend entity.Lend
+		if err := json.Unmarshal(response, &lend); err != nil {
+			return nil, fmt.Errorf("failed to decode idempotent response: %w", err)
+		}
+		return &lend, nil
+	}
 
 	loan, err := loanRepo.GetLoanByIDForUpdate(txCtx, params.LoanID)
 	if err != nil {
@@ -146,17 +171,26 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 			return nil, fmt.Errorf("failed to update loan status: %w", err)
 		}
 
+		outboxRepo := u.outboxRepository.WithTx(tx)
 		if err := u.enqueueAgreementEvents(txCtx, lendRepo, outboxRepo, loan); err != nil {
 			return nil, err
 		}
 	}
 
+	lend.Duration = loan.Duration
+	lend.ROI = loan.ROI
+
+	response, err := json.Marshal(lend)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode idempotent response: %w", err)
+	}
+	if err := idempotencyRepo.SaveResponse(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey, response); err != nil {
+		return nil, fmt.Errorf("failed to save idempotent response: %w", err)
+	}
+
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
-
-	lend.Duration = loan.Duration
-	lend.ROI = loan.ROI
 
 	return lend, nil
 }

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,12 +10,15 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/imanuelnickles/amartha-solution/internal/db"
 	"github.com/imanuelnickles/amartha-solution/internal/entity"
 	"github.com/imanuelnickles/amartha-solution/internal/repository"
 	"github.com/imanuelnickles/amartha-solution/internal/storage"
 )
 
 const platformMarginPercent uint32 = 2
+
+const proposeLoanTransactionTimeout = 5 * time.Second
 
 var allowedProofImageExtensions = map[string]string{
 	"image/jpeg": "jpg",
@@ -28,8 +32,10 @@ var allowedDisbursementDocExtensions = map[string]string{
 }
 
 type loanUsecase struct {
-	loanRepository repository.LoanRepository
-	storageService storage.Storage
+	loanRepository        repository.LoanRepository
+	idempotencyRepository repository.IdempotencyRepository
+	storageService        storage.Storage
+	transactor            db.Transactor
 }
 
 type LoanUsecase interface {
@@ -40,10 +46,12 @@ type LoanUsecase interface {
 	DisburseInvestedLoan(ctx context.Context, params DisburseLoadRequest) error
 }
 
-func NewLoanUsecase(loanRepository repository.LoanRepository, storageService storage.Storage) LoanUsecase {
+func NewLoanUsecase(loanRepository repository.LoanRepository, idempotencyRepository repository.IdempotencyRepository, storageService storage.Storage, transactor db.Transactor) LoanUsecase {
 	return &loanUsecase{
-		loanRepository: loanRepository,
-		storageService: storageService,
+		loanRepository:        loanRepository,
+		idempotencyRepository: idempotencyRepository,
+		storageService:        storageService,
+		transactor:            transactor,
 	}
 }
 
@@ -55,10 +63,11 @@ type SimulateLoanRequest struct {
 }
 
 type ProposeLoanRequest struct {
-	BorrowerID uint64
-	Amount     uint64
-	Rate       uint32
-	Duration   uint32
+	BorrowerID     uint64
+	Amount         uint64
+	Rate           uint32
+	Duration       uint32
+	IdempotencyKey string
 }
 
 type ApproveProposedLoanRequest struct {
@@ -127,6 +136,9 @@ func (r ApproveProposedLoanRequest) Validate() error {
 }
 
 func (r ProposeLoanRequest) Validate() error {
+	if r.IdempotencyKey == "" {
+		return errors.New("idempotency key is required")
+	}
 	if r.BorrowerID == 0 {
 		return errors.New("borrower_id is required")
 	}
@@ -173,6 +185,40 @@ func (u *loanUsecase) ProposeLoan(ctx context.Context, params ProposeLoanRequest
 		return nil, err
 	}
 
+	return u.proposeLoanIdempotent(ctx, params)
+}
+
+func (u *loanUsecase) proposeLoanIdempotent(ctx context.Context, params ProposeLoanRequest) (*entity.Loan, error) {
+	txCtx, cancel := context.WithTimeout(ctx, proposeLoanTransactionTimeout)
+	defer cancel()
+
+	tx, err := u.transactor.BeginTxx(txCtx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	idempotencyRepo := u.idempotencyRepository.WithTx(tx)
+	loanRepo := u.loanRepository.WithTx(tx)
+
+	reserved, err := idempotencyRepo.ReserveKey(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to reserve idempotency key: %w", err)
+	}
+
+	if !reserved {
+		response, err := idempotencyRepo.GetResponse(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get idempotent response: %w", err)
+		}
+
+		var loan entity.Loan
+		if err := json.Unmarshal(response, &loan); err != nil {
+			return nil, fmt.Errorf("failed to decode idempotent response: %w", err)
+		}
+		return &loan, nil
+	}
+
 	loan := &entity.Loan{
 		BorrowerID: params.BorrowerID,
 		Amount:     params.Amount,
@@ -181,9 +227,22 @@ func (u *loanUsecase) ProposeLoan(ctx context.Context, params ProposeLoanRequest
 		Duration:   params.Duration,
 		Status:     entity.StatusProposed,
 	}
-	if err := u.loanRepository.InsertNewLoan(ctx, loan); err != nil {
+	if err := loanRepo.InsertNewLoan(txCtx, loan); err != nil {
 		return nil, err
 	}
+
+	response, err := json.Marshal(loan)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode idempotent response: %w", err)
+	}
+	if err := idempotencyRepo.SaveResponse(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey, response); err != nil {
+		return nil, fmt.Errorf("failed to save idempotent response: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
 	return loan, nil
 }
 

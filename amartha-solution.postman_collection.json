@@ -52,11 +52,16 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "aabbccdd",
+            "type": "text"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n    \"borrower_id\": 1,\n    \"amount\": 10000000,\n    \"rate\": 12,\n    \"duration\": 6\n  }",
+          "raw": "{\n    \"borrower_id\": 1,\n    \"amount\": 5000000,\n    \"rate\": 12,\n    \"duration\": 6\n  }",
           "options": {
             "raw": {
               "language": "json"
@@ -131,12 +136,12 @@
             {
               "type": "text",
               "key": "loan_id",
-              "value": "1"
+              "value": "3"
             },
             {
               "type": "text",
               "key": "staff_id",
-              "value": "5"
+              "value": "2"
             },
             {
               "type": "text",
@@ -216,11 +221,16 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "aabbccdde",
+            "type": "text"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n    \"investor_id\": 5,\n    \"loan_id\": 1,\n    \"amount\": 1000000\n  }",
+          "raw": "{\n    \"investor_id\": 4,\n    \"loan_id\": 3,\n    \"amount\": 2000000\n  }",
           "options": {
             "raw": {
               "language": "json"
@@ -256,12 +266,12 @@
             {
               "type": "text",
               "key": "loan_id",
-              "value": "3"
+              "value": "2"
             },
             {
               "type": "text",
               "key": "staff_id",
-              "value": "5"
+              "value": "2"
             },
             {
               "type": "text",
