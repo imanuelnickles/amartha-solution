@@ -27,7 +27,7 @@ func NewLendHandler(lendUsecase usecase.LendUsecase, userUsecase usecase.UserUse
 func (h *lendHandler) SimulateLend(c *gin.Context) {
 	var req dto.SimulateLendRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeErrorResponse(c, 400, "Invalid request payload")
+		writeErrorResponse(c, 400, "invalid request payload")
 		return
 	}
 
@@ -79,7 +79,7 @@ func (h *lendHandler) Lend(c *gin.Context) {
 		IdempotencyKey: idempotencyKey,
 	})
 	if err != nil {
-		writeErrorResponse(c, 500, "Failed to process lend")
+		writeErrorResponse(c, 500, err.Error())
 		return
 	}
 

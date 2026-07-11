@@ -4,17 +4,24 @@ Submission for the Amartha engineering assignment **Problem 3**
 
 ## Getting started
 
+
+### 1. Configure
 ```
-# 1. configure
 cp .env.example .env
+```
 
-# 2. start dependencies
+### 2. Start dependencies
+```
 docker compose up -d
+```
 
-# 3. apply schema
+### 3. Apply schema
+```
 make migrate
+```
 
-# 4. run the API
+### 4. Run the API
+```
 make run
 ```
 

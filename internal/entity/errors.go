@@ -1,0 +1,31 @@
+package entity
+
+import "errors"
+
+var (
+	ErrorFailedGetLoanStatus          error = errors.New("failed get loan status")
+	ErrorFailedProposeLoanProcess     error = errors.New("failed propose loan")
+	ErrorFailedApproveLoanProcess     error = errors.New("failed approve loan process")
+	ErrorFailedDisburseLoanProcess    error = errors.New("failed disburse loand process")
+	ErrorFailedSimulateLendProcess    error = errors.New("failed simulate lend process")
+	ErrorFailedLendProcess            error = errors.New("failed lend process")
+	ErrorLoanStatusIsNotApproved      error = errors.New("loan status is not approved")
+	ErrorInvalidLoanState             error = errors.New("invalid loan state")
+	ErrorDisburseStaffMismatch        error = errors.New("staff_id that disburse loan not same")
+	ErrorLoanNotFound                 error = errors.New("loan is not found")
+	ErrorAmountExceedInvestableAmount error = errors.New("amount exceeds the loan's remaining investable amount")
+	ErrorIdempotencyKeyRequired       error = errors.New("idempotency key is required")
+	ErrorInvestorIDRequired           error = errors.New("investor_id is required")
+	ErrorLoanIDRequired               error = errors.New("loan_id is required")
+	ErrorAmountGreaterThanZero        error = errors.New("amount must be greater than zero")
+	ErrorLoanNotApproved              error = errors.New("loan is not approved")
+	ErrorAmountExceedPrincipal        error = errors.New("amount cannot exceed the loan's principal amount")
+	ErrorBorrowerIDRequired           error = errors.New("borrower_id is required")
+	ErrorStaffIDRequired              error = errors.New("staff_id is required")
+	ErrorImageRequired                error = errors.New("image is required")
+	ErrorDateRequired                 error = errors.New("date is required")
+	ErrorDisbursementDateRequired     error = errors.New("disbursement_date is required")
+	ErrorDurationGreaterThanZero      error = errors.New("duration must be greater than zero")
+	ErrorRateOutOfRange               error = errors.New("rate must be between 0 and 100")
+	ErrorRateBelowPlatformMargin      error = errors.New("rate must be greater than the platform margin of 2%")
+)

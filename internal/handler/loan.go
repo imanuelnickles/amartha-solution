@@ -1,9 +1,6 @@
 package handler
 
 import (
-	"database/sql"
-	"errors"
-	"log/slog"
 	"strconv"
 	"time"
 
@@ -59,8 +56,7 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 		IdempotencyKey: idempotencyKey,
 	})
 	if err != nil {
-		slog.Error("failed to propose loan", "error", err)
-		writeErrorResponse(c, 500, "failed to propose loan")
+		writeErrorResponse(c, 500, err.Error())
 		return
 	}
 
@@ -73,17 +69,13 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 func (h *loanHandler) LoanStatus(c *gin.Context) {
 	loanID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		writeErrorResponse(c, 400, "Invalid loan id")
+		writeErrorResponse(c, 400, "invalid loan id")
 		return
 	}
 
 	loan, err := h.loanUsecase.LoanStatus(c.Request.Context(), loanID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			writeErrorResponse(c, 404, "Loan not found")
-			return
-		}
-		writeErrorResponse(c, 500, "Failed to get loan status")
+		writeErrorResponse(c, 500, err.Error())
 		return
 	}
 
@@ -101,7 +93,7 @@ func (h *loanHandler) LoanStatus(c *gin.Context) {
 func (h *loanHandler) SimulateLoan(c *gin.Context) {
 	var req dto.ProposeLoanRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeErrorResponse(c, 400, "Invalid request payload")
+		writeErrorResponse(c, 400, "invalid request payload")
 		return
 	}
 
@@ -132,7 +124,6 @@ func (h *loanHandler) SimulateLoan(c *gin.Context) {
 func (h *loanHandler) ApproveLoan(c *gin.Context) {
 	var req dto.ApproveProposedLoanRequest
 	if err := c.ShouldBind(&req); err != nil {
-		slog.Error("failed to bind request", "error", err)
 		writeErrorResponse(c, 400, "invalid request payload")
 		return
 	}
@@ -155,8 +146,7 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 		Date:    approvalDate,
 	})
 	if err != nil {
-		slog.Error("failed to approve loan", "error", err)
-		writeErrorResponse(c, 500, "failed to approve loan")
+		writeErrorResponse(c, 500, err.Error())
 		return
 	}
 
@@ -166,7 +156,6 @@ func (h *loanHandler) ApproveLoan(c *gin.Context) {
 func (h *loanHandler) DisburseLoan(c *gin.Context) {
 	var req dto.DisburseLoanRequest
 	if err := c.ShouldBind(&req); err != nil {
-		slog.Error("failed to bind request", "error", err)
 		writeErrorResponse(c, 400, "invalid request payload")
 		return
 	}
@@ -188,8 +177,7 @@ func (h *loanHandler) DisburseLoan(c *gin.Context) {
 		StaffID:          req.StaffID,
 		DisbursementDate: disbursementDate,
 	}); err != nil {
-		slog.Error("failed to disburse loan", "error", err)
-		writeErrorResponse(c, 500, "failed to disburse loan")
+		writeErrorResponse(c, 500, err.Error())
 		return
 	}
 

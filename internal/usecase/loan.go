@@ -2,10 +2,12 @@ package usecase
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"time"
@@ -84,75 +86,75 @@ type DisburseLoadRequest struct {
 	DisbursementDate time.Time
 }
 
-func (r DisburseLoadRequest) Validate() error {
+func (r DisburseLoadRequest) validate() error {
 	if r.LoanID == 0 {
-		return errors.New("loan_id is required")
+		return entity.ErrorLoanIDRequired
 	}
 	if r.StaffID == 0 {
-		return errors.New("staff_id is required")
+		return entity.ErrorStaffIDRequired
 	}
 	if r.Image == nil {
-		return errors.New("image is required")
+		return entity.ErrorImageRequired
 	}
 	if r.DisbursementDate.IsZero() {
-		return errors.New("disbursement_date is required")
+		return entity.ErrorDisbursementDateRequired
 	}
 	return nil
 }
 
-func (r SimulateLoanRequest) Validate() error {
+func (r SimulateLoanRequest) validate() error {
 	if r.BorrowerID == 0 {
-		return errors.New("borrower_id is required")
+		return entity.ErrorBorrowerIDRequired
 	}
 	if r.Amount == 0 {
-		return errors.New("amount must be greater than zero")
+		return entity.ErrorAmountGreaterThanZero
 	}
 	if r.Duration == 0 {
-		return errors.New("duration must be greater than zero")
+		return entity.ErrorDurationGreaterThanZero
 	}
 	if r.Rate > 100 {
-		return errors.New("rate must be between 0 and 100")
+		return entity.ErrorRateOutOfRange
 	}
 	if r.Rate <= platformMarginPercent {
-		return fmt.Errorf("rate must be greater than the platform margin of %d%%", platformMarginPercent)
+		return entity.ErrorRateBelowPlatformMargin
 	}
 	return nil
 }
 
-func (r ApproveProposedLoanRequest) Validate() error {
+func (r ApproveProposedLoanRequest) validate() error {
 	if r.LoanID == 0 {
-		return errors.New("loan_id is required")
+		return entity.ErrorLoanIDRequired
 	}
 	if r.StaffID == 0 {
-		return errors.New("staff_id is required")
+		return entity.ErrorStaffIDRequired
 	}
 	if r.Image == nil {
-		return errors.New("image is required")
+		return entity.ErrorImageRequired
 	}
 	if r.Date.IsZero() {
-		return errors.New("date is required")
+		return entity.ErrorDateRequired
 	}
 	return nil
 }
 
-func (r ProposeLoanRequest) Validate() error {
+func (r ProposeLoanRequest) validate() error {
 	if r.IdempotencyKey == "" {
-		return errors.New("idempotency key is required")
+		return entity.ErrorIdempotencyKeyRequired
 	}
 	if r.BorrowerID == 0 {
-		return errors.New("borrower_id is required")
+		return entity.ErrorBorrowerIDRequired
 	}
 	if r.Amount == 0 {
-		return errors.New("amount must be greater than zero")
+		return entity.ErrorAmountGreaterThanZero
 	}
 	if r.Duration == 0 {
-		return errors.New("duration must be greater than zero")
+		return entity.ErrorDurationGreaterThanZero
 	}
 	if r.Rate > 100 {
-		return errors.New("rate must be between 0 and 100")
+		return entity.ErrorRateOutOfRange
 	}
 	if r.Rate <= platformMarginPercent {
-		return fmt.Errorf("rate must be greater than the platform margin of %d%%", platformMarginPercent)
+		return entity.ErrorRateBelowPlatformMargin
 	}
 	return nil
 }
@@ -165,7 +167,7 @@ type SimulateLoanResult struct {
 }
 
 func (u *loanUsecase) SimulateLoan(ctx context.Context, params SimulateLoanRequest) (SimulateLoanResult, error) {
-	if err := params.Validate(); err != nil {
+	if err := params.validate(); err != nil {
 		return SimulateLoanResult{}, err
 	}
 
@@ -181,7 +183,7 @@ func (u *loanUsecase) SimulateLoan(ctx context.Context, params SimulateLoanReque
 }
 
 func (u *loanUsecase) ProposeLoan(ctx context.Context, params ProposeLoanRequest) (*entity.Loan, error) {
-	if err := params.Validate(); err != nil {
+	if err := params.validate(); err != nil {
 		return nil, err
 	}
 
@@ -194,7 +196,8 @@ func (u *loanUsecase) proposeLoanIdempotent(ctx context.Context, params ProposeL
 
 	tx, err := u.transactor.BeginTxx(txCtx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+		slog.Error("failed begin tx", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 	defer tx.Rollback()
 
@@ -203,18 +206,21 @@ func (u *loanUsecase) proposeLoanIdempotent(ctx context.Context, params ProposeL
 
 	reserved, err := idempotencyRepo.ReserveKey(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey)
 	if err != nil {
-		return nil, fmt.Errorf("failed to reserve idempotency key: %w", err)
+		slog.Error("failed to reserve idempotency key", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 
 	if !reserved {
 		response, err := idempotencyRepo.GetResponse(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get idempotent response: %w", err)
+			slog.Error("failed to get idempotent response", "error", err.Error())
+			return nil, entity.ErrorFailedProposeLoanProcess
 		}
 
 		var loan entity.Loan
 		if err := json.Unmarshal(response, &loan); err != nil {
-			return nil, fmt.Errorf("failed to decode idempotent response: %w", err)
+			slog.Error("failed unmarshal", "error", err.Error())
+			return nil, entity.ErrorFailedProposeLoanProcess
 		}
 		return &loan, nil
 	}
@@ -228,19 +234,23 @@ func (u *loanUsecase) proposeLoanIdempotent(ctx context.Context, params ProposeL
 		Status:     entity.StatusProposed,
 	}
 	if err := loanRepo.InsertNewLoan(txCtx, loan); err != nil {
-		return nil, err
+		slog.Error("failed to insert new loan", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 
 	response, err := json.Marshal(loan)
 	if err != nil {
-		return nil, fmt.Errorf("failed to encode idempotent response: %w", err)
+		slog.Error("faled to marshal idempotent response", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 	if err := idempotencyRepo.SaveResponse(txCtx, repository.IdempotencyScopeProposeLoan, params.IdempotencyKey, response); err != nil {
-		return nil, fmt.Errorf("failed to save idempotent response: %w", err)
+		slog.Error("failed to save idempotent response", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+		slog.Error("failed commit tx", "error", err.Error())
+		return nil, entity.ErrorFailedProposeLoanProcess
 	}
 
 	return loan, nil
@@ -248,41 +258,51 @@ func (u *loanUsecase) proposeLoanIdempotent(ctx context.Context, params ProposeL
 
 func (u *loanUsecase) LoanStatus(ctx context.Context, loanID uint64) (*entity.Loan, error) {
 	if loanID == 0 {
-		return nil, errors.New("loan_id is required")
+		return nil, entity.ErrorLoanIDRequired
 	}
 
 	loan, err := u.loanRepository.GetLoanByID(ctx, loanID)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, entity.ErrorLoanNotFound
+		}
+		slog.Error("failed get loan", "error", err.Error())
+		return nil, entity.ErrorFailedGetLoanStatus
 	}
 
 	return loan, nil
 }
 
 func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApproveProposedLoanRequest) error {
-	if err := params.Validate(); err != nil {
+	if err := params.validate(); err != nil {
 		return err
 	}
 
 	loan, err := u.loanRepository.GetLoanByID(ctx, params.LoanID)
 	if err != nil {
-		return fmt.Errorf("failed to get loan: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return entity.ErrorLoanNotFound
+		}
+		slog.Error("failed to get loan", "error", err.Error())
+		return entity.ErrorFailedApproveLoanProcess
 	}
 
 	if !loan.Status.CanTransitionTo(entity.StatusApproved) {
-		return fmt.Errorf("cannot approve loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
+		return entity.ErrorInvalidLoanState
 	}
 
 	fileData, ext, err := readAndValidateFile(params.Image, allowedProofImageExtensions)
 	if err != nil {
-		return err
+		slog.Error("read and validate file", "error", err.Error())
+		return entity.ErrorFailedApproveLoanProcess
 	}
 
 	fileName := fmt.Sprintf("%d-%s.%s", params.LoanID, time.Now().Format("20060102"), ext)
 	destinationPath := fmt.Sprintf("loans/%d/approval-proof", params.LoanID)
 
 	if err := u.storageService.UploadImage(fileData, destinationPath, fileName); err != nil {
-		return fmt.Errorf("failed to upload proof image: %w", err)
+		slog.Error("failed to upload proof image", "error", err.Error())
+		return entity.ErrorFailedApproveLoanProcess
 	}
 
 	proofImagePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
@@ -291,37 +311,47 @@ func (u *loanUsecase) ApproveProposedLoan(ctx context.Context, params ApprovePro
 	loan.StaffProofImagePath = proofImagePath
 	loan.ApprovalDate = params.Date
 
-	return u.loanRepository.UpdateLoanApprovalProof(ctx, loan)
+	if err := u.loanRepository.UpdateLoanApprovalProof(ctx, loan); err != nil {
+		slog.Error("failed update loan approval proof", "error", err.Error())
+		return entity.ErrorFailedApproveLoanProcess
+	}
+	return nil
 }
 
 func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseLoadRequest) error {
-	if err := params.Validate(); err != nil {
+	if err := params.validate(); err != nil {
 		return err
 	}
 
 	loan, err := u.loanRepository.GetLoanByID(ctx, params.LoanID)
 	if err != nil {
-		return fmt.Errorf("failed to get loan: %w", err)
-	}
-
-	if loan.StaffID != params.StaffID {
-		return fmt.Errorf("staff_id that disburse loan not same")
+		if errors.Is(err, sql.ErrNoRows) {
+			return entity.ErrorLoanNotFound
+		}
+		slog.Error("failed to get loan", "error", err.Error())
+		return entity.ErrorFailedDisburseLoanProcess
 	}
 
 	if !loan.Status.CanTransitionTo(entity.StatusDisbursed) {
-		return fmt.Errorf("cannot disburse loan %d: status must be forward-only, current status is %q", params.LoanID, loan.Status)
+		return entity.ErrorInvalidLoanState
+	}
+
+	if loan.StaffID != params.StaffID {
+		return entity.ErrorDisburseStaffMismatch
 	}
 
 	fileData, ext, err := readAndValidateFile(params.Image, allowedDisbursementDocExtensions)
 	if err != nil {
-		return err
+		slog.Error("read and validate file", "error", err.Error())
+		return entity.ErrorFailedDisburseLoanProcess
 	}
 
 	fileName := fmt.Sprintf("%d-%s.%s", params.LoanID, time.Now().Format("20060102"), ext)
 	destinationPath := fmt.Sprintf("loans/%d/disbursement", params.LoanID)
 
 	if err := u.storageService.UploadImage(fileData, destinationPath, fileName); err != nil {
-		return fmt.Errorf("failed to upload disbursement document: %w", err)
+		slog.Error("failed to upload disbursement document", "error", err.Error())
+		return entity.ErrorFailedDisburseLoanProcess
 	}
 
 	signaturePath := fmt.Sprintf("%s/%s", destinationPath, fileName)
@@ -329,7 +359,11 @@ func (u *loanUsecase) DisburseInvestedLoan(ctx context.Context, params DisburseL
 	loan.BorrowerSignatureImagePath = signaturePath
 	loan.DisbursementDate = params.DisbursementDate
 
-	return u.loanRepository.UpdateLoanDisbursement(ctx, loan)
+	if err := u.loanRepository.UpdateLoanDisbursement(ctx, loan); err != nil {
+		slog.Error("failed update loan disbursement", "error", err.Error())
+		return entity.ErrorFailedDisburseLoanProcess
+	}
+	return nil
 }
 
 func readAndValidateFile(fileHeader *multipart.FileHeader, allowed map[string]string) (data []byte, ext string, err error) {

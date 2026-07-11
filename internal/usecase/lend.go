@@ -2,9 +2,11 @@ package usecase
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/imanuelnickles/amartha-solution/internal/db"
@@ -50,6 +52,19 @@ type SimulateLendResult struct {
 	ROI         uint32
 }
 
+func (r SimulateLendRequest) validate() error {
+	if r.InvestorID == 0 {
+		return entity.ErrorInvestorIDRequired
+	}
+	if r.LoanID == 0 {
+		return entity.ErrorLoanIDRequired
+	}
+	if r.Amount == 0 {
+		return entity.ErrorAmountGreaterThanZero
+	}
+	return nil
+}
+
 type LendRequest struct {
 	InvestorID     uint64
 	LoanID         uint64
@@ -57,22 +72,42 @@ type LendRequest struct {
 	IdempotencyKey string
 }
 
+func (r LendRequest) validate() error {
+	if r.IdempotencyKey == "" {
+		return entity.ErrorIdempotencyKeyRequired
+	}
+	if r.InvestorID == 0 {
+		return entity.ErrorInvestorIDRequired
+	}
+	if r.LoanID == 0 {
+		return entity.ErrorLoanIDRequired
+	}
+	if r.Amount == 0 {
+		return entity.ErrorAmountGreaterThanZero
+	}
+	return nil
+}
+
 func (u *lendUsecase) SimulateLend(ctx context.Context, params SimulateLendRequest) (SimulateLendResult, error) {
-	if params.Amount == 0 {
-		return SimulateLendResult{}, errors.New("amount must be greater than zero")
+	if err := params.validate(); err != nil {
+		return SimulateLendResult{}, err
 	}
 
 	loan, err := u.loanRepository.GetLoanByID(ctx, params.LoanID)
 	if err != nil {
-		return SimulateLendResult{}, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return SimulateLendResult{}, entity.ErrorLoanNotFound
+		}
+		slog.Error("failed to get loan", "error", err.Error())
+		return SimulateLendResult{}, entity.ErrorFailedSimulateLendProcess
 	}
 
 	if loan.Status != entity.StatusApproved {
-		return SimulateLendResult{}, errors.New("loan is not approved")
+		return SimulateLendResult{}, entity.ErrorLoanNotApproved
 	}
 
 	if params.Amount > loan.Amount {
-		return SimulateLendResult{}, errors.New("amount cannot exceed the loan's principal amount")
+		return SimulateLendResult{}, entity.ErrorAmountExceedPrincipal
 	}
 
 	roi := loan.ROI
@@ -91,11 +126,8 @@ func (u *lendUsecase) SimulateLend(ctx context.Context, params SimulateLendReque
 }
 
 func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Lend, error) {
-	if params.Amount == 0 {
-		return nil, errors.New("amount must be greater than zero")
-	}
-	if params.IdempotencyKey == "" {
-		return nil, errors.New("idempotency key is required")
+	if err := params.validate(); err != nil {
+		return nil, err
 	}
 
 	txCtx, cancel := context.WithTimeout(ctx, lendTransactionTimeout)
@@ -103,7 +135,8 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 
 	tx, err := u.transactor.BeginTxx(txCtx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+		slog.Error("failed to begin transaction", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 	defer tx.Rollback()
 
@@ -113,39 +146,44 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 
 	reserved, err := idempotencyRepo.ReserveKey(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey)
 	if err != nil {
-		return nil, fmt.Errorf("failed to reserve idempotency key: %w", err)
+		slog.Error("failed to reserve idempotency key", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	if !reserved {
 		response, err := idempotencyRepo.GetResponse(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get idempotent response: %w", err)
+			slog.Error("failed to get idempotency response", "error", err.Error())
+			return nil, entity.ErrorFailedLendProcess
 		}
 
 		var lend entity.Lend
 		if err := json.Unmarshal(response, &lend); err != nil {
-			return nil, fmt.Errorf("failed to decode idempotent response: %w", err)
+			slog.Error("failed to unmarshal", "error", err.Error())
+			return nil, entity.ErrorFailedLendProcess
 		}
 		return &lend, nil
 	}
 
 	loan, err := loanRepo.GetLoanByIDForUpdate(txCtx, params.LoanID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get loan: %w", err)
+		slog.Error("failed get loan by id", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	if loan.Status != entity.StatusApproved {
-		return nil, errors.New("loan is not approved")
+		return nil, entity.ErrorLoanStatusIsNotApproved
 	}
 
 	invested, err := lendRepo.SumInvestedByLoanID(txCtx, params.LoanID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get total invested amount: %w", err)
+		slog.Error("failed sum invested by loan id", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	totalInvested := invested + params.Amount
 	if totalInvested > loan.Amount {
-		return nil, errors.New("amount exceeds the loan's remaining investable amount")
+		return nil, entity.ErrorAmountExceedInvestableAmount
 	}
 
 	totalProfit := params.Amount * uint64(loan.ROI) * uint64(loan.Duration) / 100 / 12
@@ -160,20 +198,23 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 	}
 
 	if err := lendRepo.InsertInvest(txCtx, lend); err != nil {
-		return nil, fmt.Errorf("failed to insert investment: %w", err)
+		slog.Error("failed insert invest", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	if totalInvested == loan.Amount {
 		if !loan.Status.CanTransitionTo(entity.StatusInvested) {
-			return nil, errors.New("loan status cannot be transitioned to invested")
+			return nil, entity.ErrorInvalidLoanState
 		}
 		if err := loanRepo.UpdateLoanStatus(txCtx, params.LoanID, entity.StatusInvested); err != nil {
-			return nil, fmt.Errorf("failed to update loan status: %w", err)
+			slog.Error("failed update loan status", "error", err.Error())
+			return nil, entity.ErrorFailedLendProcess
 		}
 
 		outboxRepo := u.outboxRepository.WithTx(tx)
 		if err := u.enqueueAgreementEvents(txCtx, lendRepo, outboxRepo, loan); err != nil {
-			return nil, err
+			slog.Error("failed enqueue agreement events", "error", err.Error())
+			return nil, entity.ErrorFailedLendProcess
 		}
 	}
 
@@ -182,14 +223,17 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 
 	response, err := json.Marshal(lend)
 	if err != nil {
-		return nil, fmt.Errorf("failed to encode idempotent response: %w", err)
+		slog.Error("failed to unmarshal", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 	if err := idempotencyRepo.SaveResponse(txCtx, repository.IdempotencyScopeLend, params.IdempotencyKey, response); err != nil {
-		return nil, fmt.Errorf("failed to save idempotent response: %w", err)
+		slog.Error("failed save response", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+		slog.Error("ailed to commit transaction", "error", err.Error())
+		return nil, entity.ErrorFailedLendProcess
 	}
 
 	return lend, nil
