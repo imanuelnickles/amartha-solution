@@ -1,0 +1,394 @@
+{
+  "info": {
+    "_postman_id": "cd0ce186-1cd6-426e-8656-070e27e40139",
+    "name": "Amartha Solution",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "27150989"
+  },
+  "item": [
+    {
+      "name": "Simulate Loan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"borrower_id\": 1,\n    \"amount\": 1000000,\n    \"rate\": 12,\n    \"duration\": 12\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/loans/simulate",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "loans",
+            "simulate"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Propose Loan",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "aabbccdd",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"borrower_id\": 1,\n    \"amount\": 5000000,\n    \"rate\": 12,\n    \"duration\": 6\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/loans",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "loans"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Status Loan",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"borrower_id\":1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/loans/1",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "loans",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Approve Loan",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "multipart/form-data",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "type": "text",
+              "key": "loan_id",
+              "value": "3"
+            },
+            {
+              "type": "text",
+              "key": "staff_id",
+              "value": "2"
+            },
+            {
+              "type": "text",
+              "key": "date",
+              "value": "2026-07-09"
+            },
+            {
+              "type": "file",
+              "contentType": "image/jpeg",
+              "key": "image",
+              "src": "/Users/suharlifamily/Documents/Pawtie Studio/Catalogue/3. TNC.PNG"
+            }
+          ]
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/loans/approve",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "loans",
+            "approve"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Simulate Lending",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"investor_id\": 1,\n    \"loan_id\": 1,\n    \"amount\": 2000000\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/lends/simulate",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "lends",
+            "simulate"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Lend",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "aabbccdde",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"investor_id\": 4,\n    \"loan_id\": 3,\n    \"amount\": 2000000\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/lends",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "lends"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Disburse Loan",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "type": "text",
+              "key": "loan_id",
+              "value": "2"
+            },
+            {
+              "type": "text",
+              "key": "staff_id",
+              "value": "2"
+            },
+            {
+              "type": "text",
+              "key": "disbursement_date",
+              "value": "2026-07-09"
+            },
+            {
+              "type": "file",
+              "contentType": "image/jpeg",
+              "key": "image",
+              "src": "/Users/suharlifamily/Documents/Pawtie Studio/Catalogue/2. Kitten Size Chart.PNG"
+            }
+          ]
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/loans/disburse",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "loans",
+            "disburse"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create User",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"email\": \"investor@example.com\",\n    \"role\": 2\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/v1/users",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "users"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get User",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8080/v1/users/6",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "users",
+            "6"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Aggrements",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8080/v1/agreements/loans/2/investors/5",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "v1",
+            "agreements",
+            "loans",
+            "2",
+            "investors",
+            "5"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
