@@ -14,10 +14,6 @@ type ProposeLoanResponse struct {
 	Message string `json:"message"`
 }
 
-type LoanStatusRequest struct {
-	BorrowerID uint64 `json:"borrower_id" binding:"required"`
-}
-
 type SimulateLoanResponse struct {
 	MonthlyPayment  float64 `json:"monthly_payment"`
 	TotalInterest   uint64  `json:"total_interest"`

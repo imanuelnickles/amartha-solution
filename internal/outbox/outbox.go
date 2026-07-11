@@ -110,7 +110,7 @@ func (w *worker) processBatch(ctx context.Context) {
 			continue
 		}
 
-		msg.DocumentFile = fmt.Sprintf("%s/v1/agreements/loans/%d/investors/%d", w.hostDomain, event.LoanID, event.InvestorID)
+		msg.DocumentLink = fmt.Sprintf("%s/v1/agreements/loans/%d/investors/%d", w.hostDomain, event.LoanID, event.InvestorID)
 
 		if err := w.mail.Send(ctx, msg); err != nil {
 			slog.Error("outbox: failed to send event", "event_id", event.ID, "error", err)

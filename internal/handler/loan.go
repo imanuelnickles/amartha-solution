@@ -71,20 +71,9 @@ func (h *loanHandler) ProposeLoan(c *gin.Context) {
 }
 
 func (h *loanHandler) LoanStatus(c *gin.Context) {
-	var req dto.LoanStatusRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		writeErrorResponse(c, 400, "invalid request payload")
-		return
-	}
-
 	loanID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		writeErrorResponse(c, 400, "Invalid loan id")
-		return
-	}
-
-	if err := h.userUsecase.CheckEligibility(c.Request.Context(), req.BorrowerID, []entity.Role{entity.RoleBorrower}); err != nil {
-		writeErrorResponse(c, 403, err.Error())
 		return
 	}
 

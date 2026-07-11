@@ -9,5 +9,5 @@ type AgreementMail struct {
 	TotalEquity  uint64
 	ROI          uint32
 	Duration     uint32
-	DocumentFile string
+	DocumentLink string
 }
