@@ -8,7 +8,8 @@ import (
 )
 
 type Config struct {
-	DB DBConfig
+	DB         DBConfig
+	HostDomain string `envconfig:"HOST_DOMAIN" default:"http://localhost:8080"`
 }
 
 func Load() (Config, error) {

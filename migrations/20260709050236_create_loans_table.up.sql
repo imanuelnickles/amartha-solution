@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS loans (
     approval_date               DATE,
     borrower_signature_image_path     VARCHAR(255),
     disbursement_date           DATE,
+    agreement_letter_link       VARCHAR(255),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );

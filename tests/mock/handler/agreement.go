@@ -45,3 +45,15 @@ func (mr *MockAgreementHandlerMockRecorder) GetAgreement(c interface{}) *gomock.
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgreement", reflect.TypeOf((*MockAgreementHandler)(nil).GetAgreement), c)
 }
+
+// ListAgreements mocks base method.
+func (m *MockAgreementHandler) ListAgreements(c *gin.Context) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "ListAgreements", c)
+}
+
+// ListAgreements indicates an expected call of ListAgreements.
+func (mr *MockAgreementHandlerMockRecorder) ListAgreements(c interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgreements", reflect.TypeOf((*MockAgreementHandler)(nil).ListAgreements), c)
+}

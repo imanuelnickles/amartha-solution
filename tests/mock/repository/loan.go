@@ -109,18 +109,18 @@ func (mr *MockLoanRepositoryMockRecorder) UpdateLoanDisbursement(ctx, e interfac
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLoanDisbursement", reflect.TypeOf((*MockLoanRepository)(nil).UpdateLoanDisbursement), ctx, e)
 }
 
-// UpdateLoanStatus mocks base method.
-func (m *MockLoanRepository) UpdateLoanStatus(ctx context.Context, loanID uint64, status entity.Status) error {
+// UpdateLoanInvested mocks base method.
+func (m *MockLoanRepository) UpdateLoanInvested(ctx context.Context, loanID uint64, agreementLetterLink string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateLoanStatus", ctx, loanID, status)
+	ret := m.ctrl.Call(m, "UpdateLoanInvested", ctx, loanID, agreementLetterLink)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// UpdateLoanStatus indicates an expected call of UpdateLoanStatus.
-func (mr *MockLoanRepositoryMockRecorder) UpdateLoanStatus(ctx, loanID, status interface{}) *gomock.Call {
+// UpdateLoanInvested indicates an expected call of UpdateLoanInvested.
+func (mr *MockLoanRepositoryMockRecorder) UpdateLoanInvested(ctx, loanID, agreementLetterLink interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLoanStatus", reflect.TypeOf((*MockLoanRepository)(nil).UpdateLoanStatus), ctx, loanID, status)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLoanInvested", reflect.TypeOf((*MockLoanRepository)(nil).UpdateLoanInvested), ctx, loanID, agreementLetterLink)
 }
 
 // WithTx mocks base method.

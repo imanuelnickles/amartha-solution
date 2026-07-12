@@ -203,7 +203,7 @@ sequenceDiagram
         LU->>LDR: InsertInvest(lend)
 
         alt totalInvested == loan principal
-            LU->>LR: UpdateLoanStatus()
+            LU->>LR: UpdateLoanInvested()
             LU->>LDR: GetInvestorsByLoanID()
             LU->>OR: InsertOutboxEvents()
         end

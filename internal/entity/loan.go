@@ -17,6 +17,7 @@ type Loan struct {
 	ApprovalDate               time.Time
 	BorrowerSignatureImagePath string
 	DisbursementDate           time.Time
+	AgreementLetterLink        string
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time
 }

@@ -80,13 +80,14 @@ func (h *loanHandler) LoanStatus(c *gin.Context) {
 	}
 
 	writeSuccessResponse(c, dto.LoanStatusResponse{
-		ID:         loan.ID,
-		BorrowerID: loan.BorrowerID,
-		Amount:     loan.Amount,
-		Rate:       loan.Rate,
-		ROI:        loan.ROI,
-		Duration:   loan.Duration,
-		Status:     string(loan.Status),
+		ID:                  loan.ID,
+		BorrowerID:          loan.BorrowerID,
+		Amount:              loan.Amount,
+		Rate:                loan.Rate,
+		ROI:                 loan.ROI,
+		Duration:            loan.Duration,
+		Status:              string(loan.Status),
+		AgreementLetterLink: loan.AgreementLetterLink,
 	})
 }
 
