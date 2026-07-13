@@ -19,7 +19,7 @@ type LoanRepository interface {
 	GetLoanByIDForUpdate(ctx context.Context, loanID uint64) (*entity.Loan, error)
 	UpdateLoanApprovalProof(ctx context.Context, e *entity.Loan) error
 	UpdateLoanDisbursement(ctx context.Context, e *entity.Loan) error
-	UpdateLoanStatus(ctx context.Context, loanID uint64, status entity.Status) error
+	UpdateLoanInvested(ctx context.Context, loanID uint64, agreementLetterLink string) error
 	WithTx(tx *sqlx.Tx) LoanRepository
 }
 
@@ -43,13 +43,13 @@ func (r *loanRepository) InsertNewLoan(ctx context.Context, e *entity.Loan) erro
 
 func (r *loanRepository) GetLoanByID(ctx context.Context, loanID uint64) (*entity.Loan, error) {
 	query := `
-		SELECT id, borrower_id, amount, rate, roi, duration, status, staff_id, created_at, updated_at
+		SELECT id, borrower_id, amount, rate, roi, duration, status, staff_id, COALESCE(agreement_letter_link, ''), created_at, updated_at
 		FROM loans
 		WHERE id = $1`
 
 	e := &entity.Loan{}
 	err := r.DB.QueryRowxContext(ctx, query, loanID).
-		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.StaffID, &e.CreatedAt, &e.UpdatedAt)
+		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.StaffID, &e.AgreementLetterLink, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -59,14 +59,14 @@ func (r *loanRepository) GetLoanByID(ctx context.Context, loanID uint64) (*entit
 
 func (r *loanRepository) GetLoanByIDForUpdate(ctx context.Context, loanID uint64) (*entity.Loan, error) {
 	query := `
-		SELECT id, borrower_id, amount, rate, roi, duration, status, created_at, updated_at
+		SELECT id, borrower_id, amount, rate, roi, duration, status, COALESCE(agreement_letter_link, ''), created_at, updated_at
 		FROM loans
 		WHERE id = $1
 		FOR UPDATE`
 
 	e := &entity.Loan{}
 	err := r.DB.QueryRowxContext(ctx, query, loanID).
-		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.CreatedAt, &e.UpdatedAt)
+		Scan(&e.ID, &e.BorrowerID, &e.Amount, &e.Rate, &e.ROI, &e.Duration, &e.Status, &e.AgreementLetterLink, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -74,13 +74,13 @@ func (r *loanRepository) GetLoanByIDForUpdate(ctx context.Context, loanID uint64
 	return e, nil
 }
 
-func (r *loanRepository) UpdateLoanStatus(ctx context.Context, loanID uint64, status entity.Status) error {
+func (r *loanRepository) UpdateLoanInvested(ctx context.Context, loanID uint64, agreementLetterLink string) error {
 	query := `
 		UPDATE loans
-		SET status = $1, updated_at = now()
-		WHERE id = $2`
+		SET status = $1, agreement_letter_link = $2, updated_at = now()
+		WHERE id = $3`
 
-	res, err := r.DB.ExecContext(ctx, query, status, loanID)
+	res, err := r.DB.ExecContext(ctx, query, entity.StatusInvested, agreementLetterLink, loanID)
 	if err != nil {
 		return err
 	}

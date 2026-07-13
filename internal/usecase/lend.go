@@ -206,8 +206,9 @@ func (u *lendUsecase) Lend(ctx context.Context, params LendRequest) (*entity.Len
 		if !loan.Status.CanTransitionTo(entity.StatusInvested) {
 			return nil, entity.ErrorInvalidLoanState
 		}
-		if err := loanRepo.UpdateLoanStatus(txCtx, params.LoanID, entity.StatusInvested); err != nil {
-			slog.Error("failed update loan status", "error", err.Error())
+		agreementLetterLink := fmt.Sprintf("/v1/agreements/loans/%d", params.LoanID)
+		if err := loanRepo.UpdateLoanInvested(txCtx, params.LoanID, agreementLetterLink); err != nil {
+			slog.Error("failed update loan invested", "error", err.Error())
 			return nil, entity.ErrorFailedLendProcess
 		}
 

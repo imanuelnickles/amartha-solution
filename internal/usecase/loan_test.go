@@ -3,6 +3,7 @@ package usecase_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"image"
@@ -279,6 +280,79 @@ func (suite *LoanUsecaseTestSuite) TestProposeLoan() {
 			suite.Equal(test.wantErr, err != nil)
 			suite.Equal(test.loan, res)
 			suite.NoError(suite.sqlMock.ExpectationsWereMet())
+		})
+	}
+}
+
+func (suite *LoanUsecaseTestSuite) TestLoanStatus() {
+	ctx := context.Background()
+
+	storedLoan := &entity.Loan{
+		ID:                  7,
+		BorrowerID:          123,
+		Amount:              1000000,
+		Rate:                10,
+		ROI:                 8,
+		Duration:            6,
+		Status:              entity.StatusInvested,
+		AgreementLetterLink: "/v1/agreements/loans/7",
+	}
+
+	testCases := []struct {
+		title    string
+		loanID   uint64
+		mockFunc func()
+		wantErr  error
+		loan     *entity.Loan
+	}{
+		{
+			title:    "loan_id is required",
+			loanID:   0,
+			mockFunc: func() {},
+			wantErr:  entity.ErrorLoanIDRequired,
+			loan:     nil,
+		},
+		{
+			title:  "loan not found",
+			loanID: 7,
+			mockFunc: func() {
+				suite.loanRepo.EXPECT().
+					GetLoanByID(gomock.Any(), uint64(7)).
+					Return(nil, sql.ErrNoRows)
+			},
+			wantErr: entity.ErrorLoanNotFound,
+			loan:    nil,
+		},
+		{
+			title:  "failed to get loan",
+			loanID: 7,
+			mockFunc: func() {
+				suite.loanRepo.EXPECT().
+					GetLoanByID(gomock.Any(), uint64(7)).
+					Return(nil, errors.New("error"))
+			},
+			wantErr: entity.ErrorFailedGetLoanStatus,
+			loan:    nil,
+		},
+		{
+			title:  "success",
+			loanID: 7,
+			mockFunc: func() {
+				suite.loanRepo.EXPECT().
+					GetLoanByID(gomock.Any(), uint64(7)).
+					Return(storedLoan, nil)
+			},
+			wantErr: nil,
+			loan:    storedLoan,
+		},
+	}
+
+	for _, test := range testCases {
+		suite.Run(test.title, func() {
+			test.mockFunc()
+			res, err := suite.loanUsecase.LoanStatus(ctx, test.loanID)
+			suite.Equal(test.wantErr, err)
+			suite.Equal(test.loan, res)
 		})
 	}
 }

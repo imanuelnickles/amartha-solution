@@ -22,13 +22,14 @@ type SimulateLoanResponse struct {
 }
 
 type LoanStatusResponse struct {
-	ID         uint64 `json:"id"`
-	BorrowerID uint64 `json:"borrower_id"`
-	Amount     uint64 `json:"amount"`
-	Rate       uint32 `json:"rate"`
-	ROI        uint32 `json:"roi"`
-	Duration   uint32 `json:"duration"`
-	Status     string `json:"status"`
+	ID                  uint64 `json:"id"`
+	BorrowerID          uint64 `json:"borrower_id"`
+	Amount              uint64 `json:"amount"`
+	Rate                uint32 `json:"rate"`
+	ROI                 uint32 `json:"roi"`
+	Duration            uint32 `json:"duration"`
+	Status              string `json:"status"`
+	AgreementLetterLink string `json:"agreement_letter_link,omitempty"`
 }
 
 type ApproveProposedLoanRequest struct {

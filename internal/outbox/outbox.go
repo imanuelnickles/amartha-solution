@@ -38,7 +38,7 @@ type worker struct {
 	cancel context.CancelFunc
 }
 
-func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, userRepository repository.UserRepository, mail mail.Mail, pdf pdf.Generator) Worker {
+func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repository.LoanRepository, lendRepository repository.LendRepository, userRepository repository.UserRepository, mail mail.Mail, pdf pdf.Generator, hostDomain string) Worker {
 	return &worker{
 		outboxRepository: outboxRepository,
 		loanRepository:   loanRepository,
@@ -48,7 +48,7 @@ func NewWorker(outboxRepository repository.OutboxRepository, loanRepository repo
 		pdf:              pdf,
 		pollInterval:     defaultPollInterval,
 		batchSize:        defaultBatchSize,
-		hostDomain:       "http://localhost:8080",
+		hostDomain:       hostDomain,
 	}
 }
 

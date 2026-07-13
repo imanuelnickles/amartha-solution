@@ -94,6 +94,7 @@ The lifecycle is enforced in one place [`entity.Status.CanTransitionTo`](interna
 - Approval and disbursement must be performed by the same staff member.
 - `Mail.Send()` is a stub that prints the mail content; swap it for a real SMTP client to extend the use case.
 - Email delivery of the investor agreement follows an at-least-once delivery guarantee.
+- Agreement letters are generated per investor; the loan's `agreement_letter_link` stores the base link (`/v1/agreements/loans/{id}`), set when the loan becomes invested.
 
 
 ## Technical Design
